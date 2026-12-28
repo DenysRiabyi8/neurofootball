@@ -32,13 +32,13 @@ export default defineConfig({
         theme_color: '#FFFFFF',
         categories: ['sports', 'fitness'],
         icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,bin}', 'pwa-192.png', 'apple-touch-icon.png'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2,bin}', 'icon-192.png', 'apple-touch-icon.png'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         // The page itself decides when to reload, see Update in App.tsx
