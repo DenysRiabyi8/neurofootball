@@ -32,6 +32,7 @@ function lazySection(load: () => Promise<{ default: ComponentType }>) {
 }
 const { LazySection: Aerobic, preload: loadAerobic } = lazySection(() => import('@/aerobic/pages'));
 const { LazySection: Strength, preload: loadStrength } = lazySection(() => import('@/strength/pages'));
+const { LazySection: Intervals, preload: loadIntervals } = lazySection(() => import('@/intervals/pages'));
 
 const TABS = [
   { path: '/', key: 'home', icon: House },
@@ -53,12 +54,12 @@ export function App() {
 function Shell() {
   const t = useT();
   const [path] = useLocation();
-  const running = path.startsWith('/run/') || path.startsWith('/program-run/') || path.startsWith('/aerobic-run/') || path.startsWith('/strength-run');
+  const running = path.startsWith('/run/') || path.startsWith('/program-run/') || path.startsWith('/aerobic-run/') || path.startsWith('/strength-run') || path.startsWith('/intervals-run/');
   const tab = TABS.find((x) => x.path === path)?.key;
 
   // Ready before the first tap, without slowing the start
   useEffect(() => {
-    const id = setTimeout(() => void Promise.all([loadAerobic(), loadStrength()]).catch(() => {}), 1500);
+    const id = setTimeout(() => void Promise.all([loadAerobic(), loadStrength(), loadIntervals()]).catch(() => {}), 1500);
     return () => clearTimeout(id);
   }, []);
 
@@ -86,6 +87,7 @@ function Shell() {
         <Route path="/builder"><Builder /></Route>
         <Route path={/^\/aerobic(-run)?(\/|$)/}><Aerobic /></Route>
         <Route path={/^\/strength(-run)?(\/|$)/}><Strength /></Route>
+        <Route path={/^\/intervals(-run)?(\/|$)/}><Intervals /></Route>
         <Route><NotFound /></Route>
       </Switch>
       {!running && <Nav path={path} mobile={!!tab} />}
@@ -96,7 +98,7 @@ function Shell() {
 
 function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   const t = useT();
-  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength)/.test(path);
+  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals)/.test(path);
   const inProfile = /^\/(profile|actions|install)/.test(path);
   const current = path === '/' ? 'home' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
   return (

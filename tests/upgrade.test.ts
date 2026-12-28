@@ -30,3 +30,14 @@ it('running data from version 2 survives the strength update', async () => {
   expect(await db.strLogs.count()).toBe(0);
   db.close();
 });
+
+it('strength data from version 3 survives the interval update', async () => {
+  const old = new Dexie('from-v3');
+  old.version(3).stores({ results: 'id, exerciseId, finishedAt, sessionId', strLogs: 'id, at', strDraft: 'id' });
+  await old.table('strLogs').put({ id: 'gym', at: 7, day: '2026-12-02' });
+  old.close();
+  const db = new NeuroDB('from-v3');
+  expect((await db.strLogs.get('gym'))?.at).toBe(7);
+  expect(await db.ivPlans.count()).toBe(0);
+  db.close();
+});

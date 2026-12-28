@@ -1,5 +1,6 @@
 import { validLog, validPlan, validProfile, validTest } from '@/aerobic/core/validate';
 import { DEFAULT_PREFS } from '@/config/defaults';
+import { validLog as validIvLog, validPlan as validIvPlan } from '@/intervals/core';
 import { validStrLog, validStrPlan, validStrProfile, validStrTest } from '@/strength/core/validate';
 import { EXERCISE_IDS, type ExerciseResult, type TrainingProgram } from '@/types';
 import { DB_VERSION, type NeuroDB } from './db';
@@ -10,17 +11,18 @@ export interface Backup {
   exportedAt: string;
   data: Record<TableName, unknown[]>;
 }
-const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges', 'aeroProfile', 'aeroTests', 'aeroPlans', 'aeroLogs', 'strProfile', 'strTests', 'strPlans', 'strLogs'] as const;
+const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges', 'aeroProfile', 'aeroTests', 'aeroPlans', 'aeroLogs', 'strProfile', 'strTests', 'strPlans', 'strLogs', 'ivPlans', 'ivLogs'] as const;
 type TableName = (typeof TABLES)[number];
 const KEY: Record<TableName, string> = {
   profile: 'id', prefs: 'id', results: 'id', sessions: 'id', programs: 'id', achievements: 'id', challenges: 'date',
-  aeroProfile: 'id', aeroTests: 'id', aeroPlans: 'id', aeroLogs: 'id', strProfile: 'id', strTests: 'id', strPlans: 'id', strLogs: 'id',
+  aeroProfile: 'id', aeroTests: 'id', aeroPlans: 'id', aeroLogs: 'id', strProfile: 'id', strTests: 'id', strPlans: 'id', strLogs: 'id', ivPlans: 'id', ivLogs: 'id',
 };
 
 /** Step n turns a version n file into version n + 1. */
 const MIGRATIONS: Record<number, (data: Backup['data']) => Backup['data']> = {
   1: (data) => ({ ...data, aeroProfile: [], aeroTests: [], aeroPlans: [], aeroLogs: [] }),
   2: (data) => ({ ...data, strProfile: [], strTests: [], strPlans: [], strLogs: [] }),
+  3: (data) => ({ ...data, ivPlans: [], ivLogs: [] }),
 };
 
 export async function exportBackup(db: NeuroDB): Promise<Backup> {
@@ -75,7 +77,8 @@ export function parseBackup(text: string): Backup {
   }
   if (!data.results.every((r) => validResult(r as ExerciseResult)) || !data.programs.every((p) => validProgram(p as TrainingProgram)) || !data.prefs.every((p) => validPrefs(p as Record<string, unknown>)) ||
     !data.aeroProfile.every(validProfile) || !data.aeroTests.every(validTest) || !data.aeroPlans.every(validPlan) || !data.aeroLogs.every(validLog) ||
-    !data.strProfile.every(validStrProfile) || !data.strTests.every(validStrTest) || !data.strPlans.every(validStrPlan) || !data.strLogs.every(validStrLog)) {
+    !data.strProfile.every(validStrProfile) || !data.strTests.every(validStrTest) || !data.strPlans.every(validStrPlan) || !data.strLogs.every(validStrLog) ||
+    !data.ivPlans.every(validIvPlan) || !data.ivLogs.every(validIvLog)) {
     throw new BackupError('damaged');
   }
   return { ...(raw as unknown as Backup), data };
@@ -92,10 +95,10 @@ export async function importBackup(db: NeuroDB, backup: Backup) {
   return backup.data.results.length;
 }
 
-/** Clears training history, running and strength tests and programs included. Profile, settings and own programs stay. */
+/** Clears training history, running and strength tests and programs included. Profile, settings, own programs and intervals stay. */
 export const resetStatistics = (db: NeuroDB) =>
-  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft], async () => {
-    await Promise.all([db.results, db.sessions, db.achievements, db.challenges, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strTests, db.strPlans, db.strLogs, db.strDraft].map((t) => t.clear()));
+  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs], async () => {
+    await Promise.all([db.results, db.sessions, db.achievements, db.challenges, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs].map((t) => t.clear()));
     // Working weights come from the deleted sessions
     await db.strProfile.toCollection().modify({ lifts: {}, volume: 1, cleanSessions: 0, easyNext: false });
     await db.prefs.update('me', { trackingSpeed: 1 });

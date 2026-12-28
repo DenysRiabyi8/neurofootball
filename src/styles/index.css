@@ -131,6 +131,18 @@
   }
   select option { background: var(--bg); color: var(--ink); }
 
+  /* Ruler of the interval builder: a mark every second, a long one every five. */
+  .dial-marks {
+    position: absolute;
+    inset-block: 0;
+    left: calc(50% - 600px);
+    width: 1200px;
+    color: var(--muted);
+    background:
+      repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 50px) -1px 50% / 100% 26px no-repeat,
+      repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 10px) 0 50% / 100% 12px no-repeat;
+  }
+
   .range { appearance: none; -webkit-appearance: none; height: 48px; width: 100%; background: transparent; }
   .range::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--track); }
   .range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--violet); border: 3px solid var(--raised); box-shadow: 0 1px 4px rgba(21, 22, 34, 0.3); }
