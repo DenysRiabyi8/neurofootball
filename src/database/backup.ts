@@ -1,0 +1,92 @@
+import { DEFAULT_PREFS } from '@/config/defaults';
+import { EXERCISE_IDS, type ExerciseResult, type TrainingProgram } from '@/types';
+import { DB_VERSION, type NeuroDB } from './db';
+
+export interface Backup {
+  app: 'neurofootball';
+  version: number;
+  exportedAt: string;
+  data: Record<TableName, unknown[]>;
+}
+const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges'] as const;
+type TableName = (typeof TABLES)[number];
+const KEY: Record<TableName, string> = {
+  profile: 'id', prefs: 'id', results: 'id', sessions: 'id', programs: 'id', achievements: 'id', challenges: 'date',
+};
+
+/** Step n turns a version n file into version n + 1. */
+const MIGRATIONS: Record<number, (data: Backup['data']) => Backup['data']> = {};
+
+export async function exportBackup(db: NeuroDB): Promise<Backup> {
+  const rows = await db.transaction('r', db.tables, () => Promise.all(TABLES.map((t) => db.table(t).toArray())));
+  return {
+    app: 'neurofootball',
+    version: DB_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: Object.fromEntries(TABLES.map((t, i) => [t, rows[i]!])) as Backup['data'],
+  };
+}
+
+export type ImportError = 'not-json' | 'wrong-file' | 'newer-version' | 'damaged';
+export class BackupError extends Error {
+  constructor(readonly code: ImportError) {
+    super(code);
+  }
+}
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const knownExercise = (x: unknown) => (EXERCISE_IDS as readonly unknown[]).includes(x);
+const isLevel = (x: unknown) => isNum(x) && [1, 2, 3, 4, 5].includes(x);
+const isSettings = (x: unknown) =>
+  isObject(x) && isLevel(x.level) && isNum(x.amount) && isNum(x.rounds) && isNum(x.restSec) && isNum(x.speed) && x.speed > 0;
+
+const validResult = (r: Partial<ExerciseResult>) =>
+  knownExercise(r.exerciseId) && isLevel(r.level) && isNum(r.finishedAt) && isNum(r.xp) && isNum(r.durationMs) &&
+  Array.isArray(r.roundAccuracies) && r.roundAccuracies.every(isNum) && (r.accuracy === null || isNum(r.accuracy)) && isSettings(r.settings);
+const validProgram = (p: Partial<TrainingProgram>) =>
+  typeof p.name === 'string' && isNum(p.restBetweenSec) && Array.isArray(p.items) &&
+  p.items.every((i) => isObject(i) && knownExercise(i.exerciseId) && isSettings(i.settings));
+const validPrefs = (p: Record<string, unknown>) =>
+  (p.colorActions === undefined || isObject(p.colorActions)) &&
+  (p.enabledActions === undefined || (Array.isArray(p.enabledActions) && p.enabledActions.every((a) => typeof a === 'string'))) &&
+  (p.customActions === undefined || (Array.isArray(p.customActions) && p.customActions.every((a) => isObject(a) && typeof a.id === 'string' && typeof a.label === 'string')));
+
+export function parseBackup(text: string): Backup {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new BackupError('not-json');
+  }
+  if (!isObject(raw) || raw.app !== 'neurofootball' || !isNum(raw.version) || !isObject(raw.data)) throw new BackupError('wrong-file');
+  if (raw.version > DB_VERSION) throw new BackupError('newer-version');
+  let data = raw.data as Backup['data'];
+  for (let v = raw.version; v < DB_VERSION; v++) data = MIGRATIONS[v]?.(data) ?? data;
+  for (const t of TABLES) {
+    const rows = data[t];
+    if (!Array.isArray(rows) || !rows.every((r) => isObject(r) && typeof r[KEY[t]] === 'string')) throw new BackupError('damaged');
+  }
+  if (!data.results.every((r) => validResult(r as ExerciseResult)) || !data.programs.every((p) => validProgram(p as TrainingProgram)) || !data.prefs.every((p) => validPrefs(p as Record<string, unknown>))) {
+    throw new BackupError('damaged');
+  }
+  return { ...(raw as unknown as Backup), data };
+}
+
+/** Merges by id: training history already on the device is never lost. */
+export async function importBackup(db: NeuroDB, backup: Backup) {
+  await db.transaction('rw', db.tables, async () => {
+    for (const t of TABLES) {
+      const rows = t === 'prefs' ? backup.data[t].map((p) => ({ ...DEFAULT_PREFS, ...(p as object) })) : backup.data[t];
+      if (rows.length) await db.table(t).bulkPut(rows);
+    }
+  });
+  return backup.data.results.length;
+}
+
+/** Clears training history. Profile, settings and own programs stay. */
+export const resetStatistics = (db: NeuroDB) =>
+  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs], async () => {
+    await Promise.all([db.results.clear(), db.sessions.clear(), db.achievements.clear(), db.challenges.clear()]);
+    await db.prefs.update('me', { trackingSpeed: 1 });
+  });
