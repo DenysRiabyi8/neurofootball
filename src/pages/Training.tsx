@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { moduleProgress, reachedLevel } from '@/analytics/stats';
 import { ModuleIcon } from '@/components/ModuleIcon';
 import { ProgramCard } from '@/components/ProgramCard';
+import { RunningCard } from '@/components/RunningCard';
 import { exercisesOf, moduleColor, MODULES } from '@/config/exercises';
 import { PROGRAMS } from '@/config/programs';
 import { Button, PageHead, Ring, Section } from '@/design-system/ui';
@@ -31,6 +32,7 @@ export function Training() {
           );
         })}
       </ul>
+      <div className="mt-5"><RunningCard /></div>
       {programs.length > 0 && (
         <Section title={t.training.mine}><div className="grid grid-cols-2 gap-3">{programs.map((p) => <ProgramCard key={p.id} p={p} />)}</div></Section>
       )}

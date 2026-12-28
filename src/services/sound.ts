@@ -32,14 +32,15 @@ class Sound {
     }
   }
 
-  play(cue: Cue) {
+  /** `delay` in seconds lets a timer place a signal exactly, ahead of its own tick. */
+  play(cue: Cue, delay = 0) {
     const { ctx } = this;
     if (!ctx || !this.enabled || this.volume <= 0) return;
     if (ctx.state !== 'running') void ctx.resume();
     for (const n of CUES[cue]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const t = ctx.currentTime + n.at;
+      const t = ctx.currentTime + delay + n.at;
       const peak = this.volume * (n.gain ?? 0.9);
       osc.type = n.type ?? 'sine';
       osc.frequency.setValueAtTime(n.f, t);

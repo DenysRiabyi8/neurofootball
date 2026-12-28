@@ -1,6 +1,6 @@
 import { ChartNoAxesColumn, Dumbbell, House, UserRound } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
-import { type ErrorInfo, Component, type ReactNode, useEffect } from 'react';
+import { type ErrorInfo, Component, type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { Link, Route, Router, Switch, useLocation } from 'wouter';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button, cx } from '@/design-system/ui';
@@ -14,6 +14,20 @@ import { ProgramPage, ProgramRun } from '@/pages/ProgramPages';
 import { Progress } from '@/pages/Progress';
 import { RunPage } from '@/pages/RunPage';
 import { ModulePage, Programs, Training } from '@/pages/Training';
+
+let loaded: ComponentType | null = null;
+const loadAerobic = () => import('@/aerobic/pages').then((m) => (loaded = m.default));
+
+/** Loaded apart from the main code. Suspense would hold the finished page back for up to half a second. */
+function Aerobic() {
+  const [Page, setPage] = useState<ComponentType | null>(() => loaded);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    if (!Page) loadAerobic().then((c) => setPage(() => c), setError);
+  }, [Page]);
+  if (error) throw error;
+  return Page && <Page />;
+}
 
 const TABS = [
   { path: '/', key: 'home', icon: House },
@@ -35,8 +49,14 @@ export function App() {
 function Shell() {
   const t = useT();
   const [path] = useLocation();
-  const running = path.startsWith('/run/') || path.startsWith('/program-run/');
+  const running = path.startsWith('/run/') || path.startsWith('/program-run/') || path.startsWith('/aerobic-run/');
   const tab = TABS.find((x) => x.path === path)?.key;
+
+  // Ready before the first tap, without slowing the start
+  useEffect(() => {
+    const id = setTimeout(() => void loadAerobic().catch(() => {}), 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     scrollTo(0, 0);
@@ -60,6 +80,7 @@ function Shell() {
         <Route path="/program-run/:id">{(p) => <ProgramRun key={p.id} id={p.id} />}</Route>
         <Route path="/builder/:id">{(p) => <Builder id={p.id} />}</Route>
         <Route path="/builder"><Builder /></Route>
+        <Route path={/^\/aerobic(-run)?(\/|$)/}><Aerobic /></Route>
         <Route><NotFound /></Route>
       </Switch>
       {!running && <Nav path={path} mobile={!!tab} />}
@@ -70,7 +91,7 @@ function Shell() {
 
 function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   const t = useT();
-  const inTraining = /^\/(training|programs?|module|exercise|builder)/.test(path);
+  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic)/.test(path);
   const inProfile = /^\/(profile|actions|install)/.test(path);
   const current = path === '/' ? 'home' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
   return (

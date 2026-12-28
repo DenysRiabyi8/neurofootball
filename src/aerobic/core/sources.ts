@@ -1,0 +1,50 @@
+/** Titles, DOI and PMID come from PubMed records. Entries without a PMID link to the publisher or the author's site. */
+export const SOURCES = {
+  buchheit2008: ["Buchheit M. The 30-15 intermittent fitness test: accuracy for individualizing interval training of young intermittent sport players. J Strength Cond Res, 2008", "10.1519/JSC.0b013e3181635b2e", '18550949'],
+  buchheit2009: ["Buchheit M et al. Cardiorespiratory and cardiac autonomic responses to 30-15 intermittent fitness test in team sport players. J Strength Cond Res, 2009", "10.1519/JSC.0b013e31818b9721", '19057401'],
+  buchheit2009b: ["Buchheit M et al. Game-based training in young elite handball players. Int J Sports Med, 2009", "10.1055/s-0028-1105943", '19199207'],
+  rabbani2014: ["Buchheit M, Rabbani A. The 30-15 Intermittent Fitness Test versus the Yo-Yo Intermittent Recovery Test Level 1: relationship and sensitivity to training. Int J Sports Physiol Perform, 2014", "10.1123/ijspp.2012-0335", '23475226'],
+  nsca2011: ['Buchheit M. Individualizing high-intensity interval training in intermittent sport athletes with the 30-15 IFT. NSCA Hot Topic, 2011', 'https://30-15ift.com/wp-content/uploads/2013/07/buchheit-30-15ift-hottopic-nsca.pdf', null],
+  sheet2000: ['Buchheit M. Spreadsheet for interval distances from VIFT, with turns. 30-15ift.com', 'https://30-15ift.com/wp-content/uploads/2026/05/cod_prescription_legacy_2000_es.xlsx', null],
+  krustrup2003: ["Krustrup P et al. The yo-yo intermittent recovery test: physiological response, reliability, and validity. Med Sci Sports Exerc, 2003", "10.1249/01.MSS.0000058441.94520.32", '12673156'],
+  krustrup2006: ["Krustrup P et al. The Yo-Yo IR2 test: physiological response, reliability, and application to elite soccer. Med Sci Sports Exerc, 2006", "10.1249/01.mss.0000227538.20799.08", '16960529'],
+  bangsbo2008: ["Bangsbo J et al. The Yo-Yo intermittent recovery test : a useful tool for evaluation of physical performance in intermittent sports. Sports Med, 2008", "10.2165/00007256-200838010-00004", '18081366'],
+  schmitz2018: ["Schmitz B et al. The Yo-Yo Intermittent Tests: A Systematic Review and Structured Compendium of Test Results. Front Physiol, 2018", "10.3389/fphys.2018.00870", '30026706'],
+  bellenger2015: ["Bellenger CR et al. Predicting maximal aerobic speed through set distance time-trials. Eur J Appl Physiol, 2015", "10.1007/s00421-015-3233-6", '26242778'],
+  thron2024: ["Thron M et al. Assessing anaerobic speed reserve: A systematic review on the validity and reliability of methods to determine maximal aerobic speed and maximal sprinting speed in running-based sports. PLoS One, 2024", "10.1371/journal.pone.0296866", '38252665'],
+  huerta2020: ['Huerta Ojeda Á, et al. Validation of the 6-minute race test as a predictor of maximal aerobic speed in university endurance athletes. Isokinet Exerc Sci, 2020', '10.3233/IES-192229', null],
+  billat1996: ["Billat LV, Koralsztein JP. Significance of the velocity at VO2max and time to exhaustion at this velocity. Sports Med, 1996", "10.2165/00007256-199622020-00004", '8857705'],
+  bok2021: ["Bok D, Foster C. Applicability of Field Aerobic Fitness Tests in Soccer: Which One to Choose? J Funct Morphol Kinesiol, 2021", "10.3390/jfmk6030069", '34449680'],
+  carminatti2013: ["Carminatti LJ et al. Intermittent versus Continuous Incremental Field Tests: Are Maximal Variables Interchangeable? J Sports Sci Med, 2013", "https://pubmed.ncbi.nlm.nih.gov/24149741/", '24149741'],
+  kuipers1985: ["Kuipers H et al. Variability of aerobic performance in the laboratory and its physiologic correlates. Int J Sports Med, 1985", "10.1055/s-2008-1025839", '4044103'],
+  laursen2013a: ["Buchheit M, Laursen PB. High-intensity interval training, solutions to the programming puzzle: Part I: cardiopulmonary emphasis. Sports Med, 2013", "10.1007/s40279-013-0029-x", '23539308'],
+  laursen2013b: ["Buchheit M, Laursen PB. High-intensity interval training, solutions to the programming puzzle. Part II: anaerobic energy, neuromuscular load and practical applications. Sports Med, 2013", "10.1007/s40279-013-0066-5", '23832851'],
+  helgerud2001: ["Helgerud J et al. Aerobic endurance training improves soccer performance. Med Sci Sports Exerc, 2001", "10.1097/00005768-200111000-00019", '11689745'],
+  impellizzeri2006: ["Impellizzeri FM et al. Physiological and performance effects of generic versus specific aerobic training in soccer players. Int J Sports Med, 2006", "10.1055/s-2005-865839", '16767613'],
+  dupont2004: ["Dupont G et al. The effect of in-season, high-intensity interval training in soccer players. J Strength Cond Res, 2004", "10.1519/1533-4287(2004)18<584:TEOIHI>2.0.CO;2", '15320689'],
+  billat2000: ["Billat VL et al. Intermittent runs at the velocity associated with maximal oxygen uptake enables subjects to remain at maximal oxygen uptake for a longer time than intense but submaximal runs. Eur J Appl Physiol, 2000", "10.1007/s004210050029", '10638376'],
+  dellal2012: ["Dellal A et al. Small-sided games versus interval training in amateur soccer players: effects on the aerobic capacity and the ability to perform intermittent exercises with changes of direction. J Strength Cond Res, 2012", "10.1519/JSC.0b013e31824294c4", '22130398'],
+  dai2023: ["Dai L, Xie B. Adaptations to Optimized Interval Training in Soccer Players: A Comparative Analysis of Standardized Methods for Individualizing Interval Interventions. J Sports Sci Med, 2023", "10.52082/jssm.2023.760", '38045737'],
+  clemente2024: ["Clemente FM et al. Endurance Performance Adaptations between SSG and HIIT in Soccer Players: A Meta-analysis. Int J Sports Med, 2024", "10.1055/a-2171-3255", '37678559'],
+  tanaka2001: ["Tanaka H et al. Age-predicted maximal heart rate revisited. J Am Coll Cardiol, 2001", "10.1016/s0735-1097(00)01054-8", '11153730'],
+  foster2001: ["Foster C et al. A new approach to monitoring exercise training. J Strength Cond Res, 2001", "https://pubmed.ncbi.nlm.nih.gov/11708692/", '11708692'],
+  impellizzeri2004: ["Impellizzeri FM et al. Use of RPE-based training load in soccer. Med Sci Sports Exerc, 2004", "10.1249/01.mss.0000128199.23901.2f", '15179175'],
+  impellizzeri2020: ["Impellizzeri FM et al. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. Int J Sports Physiol Perform, 2020", "10.1123/ijspp.2019-0864", '32502973'],
+  saw2016: ["Saw AE et al. Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review. Br J Sports Med, 2016", "10.1136/bjsports-2015-094758", '26423706'],
+  silva2018: ["Silva JR et al. Acute and Residual Soccer Match-Related Fatigue: A Systematic Review and Meta-analysis. Sports Med, 2018", "10.1007/s40279-017-0798-8", '29098658'],
+  malone2015: ["Malone JJ et al. Seasonal training-load quantification in elite English premier league soccer players. Int J Sports Physiol Perform, 2015", "10.1123/ijspp.2014-0352", '25393111'],
+  bosquet2007: ["Bosquet L et al. Effects of tapering on performance: a meta-analysis. Med Sci Sports Exerc, 2007", "10.1249/mss.0b013e31806010e0", '17762369'],
+  spiering2021: ["Spiering BA et al. Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time. J Strength Cond Res, 2021", "10.1519/JSC.0000000000003964", '33629972'],
+  bell2023: ["Bell L et al. Integrating Deloading into Strength and Physique Sports Training Programmes: An International Delphi Consensus Approach. Sports Med Open, 2023", "10.1186/s40798-023-00633-0", '37730925'],
+  meeusen2013: ["Meeusen R et al. Prevention, diagnosis, and treatment of the overtraining syndrome: joint consensus statement of the European College of Sport Science and the American College of Sports Medicine. Med Sci Sports Exerc, 2013", "10.1249/MSS.0b013e318279a10a", '23247672'],
+  warburton2011: ["Warburton DE et al. Evidence-based risk assessment and recommendations for physical activity clearance: an introduction. Appl Physiol Nutr Metab, 2011", "10.1139/h11-060", '21800937'],
+  riebe2015: ["Riebe D et al. Updating ACSM's Recommendations for Exercise Preparticipation Health Screening. Med Sci Sports Exerc, 2015", "10.1249/MSS.0000000000000664", '26473759'],
+  schwellnus2016: ["Schwellnus M et al. How much is too much? (Part 2) International Olympic Committee consensus statement on load in sport and risk of illness. Br J Sports Med, 2016", "10.1136/bjsports-2016-096572", '27535991'],
+  schwellnus2022: ["Schwellnus M et al. International Olympic Committee (IOC) consensus statement on acute respiratory illness in athletes part 1: acute respiratory infections. Br J Sports Med, 2022", "10.1136/bjsports-2022-105759", '35863871'],
+} as const satisfies Record<string, readonly [string, string, string | null]>;
+
+export type SourceId = keyof typeof SOURCES;
+export const sourceUrl = (id: SourceId) => {
+  const link = SOURCES[id][1];
+  return link.startsWith('http') ? link : `https://doi.org/${encodeURI(link).replace(/</g, '%3C').replace(/>/g, '%3E')}`;
+};

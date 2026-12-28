@@ -1,3 +1,4 @@
+import { validLog, validPlan, validProfile, validTest } from '@/aerobic/core/validate';
 import { DEFAULT_PREFS } from '@/config/defaults';
 import { EXERCISE_IDS, type ExerciseResult, type TrainingProgram } from '@/types';
 import { DB_VERSION, type NeuroDB } from './db';
@@ -8,14 +9,17 @@ export interface Backup {
   exportedAt: string;
   data: Record<TableName, unknown[]>;
 }
-const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges'] as const;
+const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges', 'aeroProfile', 'aeroTests', 'aeroPlans', 'aeroLogs'] as const;
 type TableName = (typeof TABLES)[number];
 const KEY: Record<TableName, string> = {
   profile: 'id', prefs: 'id', results: 'id', sessions: 'id', programs: 'id', achievements: 'id', challenges: 'date',
+  aeroProfile: 'id', aeroTests: 'id', aeroPlans: 'id', aeroLogs: 'id',
 };
 
 /** Step n turns a version n file into version n + 1. */
-const MIGRATIONS: Record<number, (data: Backup['data']) => Backup['data']> = {};
+const MIGRATIONS: Record<number, (data: Backup['data']) => Backup['data']> = {
+  1: (data) => ({ ...data, aeroProfile: [], aeroTests: [], aeroPlans: [], aeroLogs: [] }),
+};
 
 export async function exportBackup(db: NeuroDB): Promise<Backup> {
   const rows = await db.transaction('r', db.tables, () => Promise.all(TABLES.map((t) => db.table(t).toArray())));
@@ -67,7 +71,8 @@ export function parseBackup(text: string): Backup {
     const rows = data[t];
     if (!Array.isArray(rows) || !rows.every((r) => isObject(r) && typeof r[KEY[t]] === 'string')) throw new BackupError('damaged');
   }
-  if (!data.results.every((r) => validResult(r as ExerciseResult)) || !data.programs.every((p) => validProgram(p as TrainingProgram)) || !data.prefs.every((p) => validPrefs(p as Record<string, unknown>))) {
+  if (!data.results.every((r) => validResult(r as ExerciseResult)) || !data.programs.every((p) => validProgram(p as TrainingProgram)) || !data.prefs.every((p) => validPrefs(p as Record<string, unknown>)) ||
+    !data.aeroProfile.every(validProfile) || !data.aeroTests.every(validTest) || !data.aeroPlans.every(validPlan) || !data.aeroLogs.every(validLog)) {
     throw new BackupError('damaged');
   }
   return { ...(raw as unknown as Backup), data };
@@ -84,9 +89,9 @@ export async function importBackup(db: NeuroDB, backup: Backup) {
   return backup.data.results.length;
 }
 
-/** Clears training history. Profile, settings and own programs stay. */
+/** Clears training history, running tests and running programs included. Profile, settings and own programs stay. */
 export const resetStatistics = (db: NeuroDB) =>
-  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs], async () => {
-    await Promise.all([db.results.clear(), db.sessions.clear(), db.achievements.clear(), db.challenges.clear()]);
+  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.aeroTests, db.aeroPlans, db.aeroLogs], async () => {
+    await Promise.all([db.results, db.sessions, db.achievements, db.challenges, db.aeroTests, db.aeroPlans, db.aeroLogs].map((t) => t.clear()));
     await db.prefs.update('me', { trackingSpeed: 1 });
   });

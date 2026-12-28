@@ -4,6 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { personalBests, recommendedExercise } from '@/analytics/stats';
 import { ModuleIcon } from '@/components/ModuleIcon';
 import { Network } from '@/components/Network';
+import { RunningCard } from '@/components/RunningCard';
 import { ResultRow } from '@/components/ResultRow';
 import { EXERCISES, MODULES } from '@/config/exercises';
 import { dailyProgram, programSeconds } from '@/config/programs';
@@ -64,6 +65,7 @@ export function Home() {
               </Link>
             ))}
           </nav>
+          <div className="mt-5"><RunningCard /></div>
         </div>
       </div>
 
