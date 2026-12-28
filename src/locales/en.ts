@@ -244,6 +244,6 @@ export const en: Dict = {
     android: 'Android', androidSteps: ['Open this page in Chrome.', 'Tap the three-dot menu.', 'Choose “Install app” or “Add to Home screen”.', 'Confirm the installation.'],
     offline: 'After the first launch all exercises work without the internet.', dataNote: 'On iPhone the installed app has separate storage. If you already trained in the browser, move your data with export and import.',
   },
-  update: { available: 'A new version is ready', now: 'Update', later: 'Later', offline: 'Ready to work offline' },
+  update: { offline: 'Ready to work offline' },
   exercises,
 };

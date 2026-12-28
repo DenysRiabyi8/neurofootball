@@ -41,6 +41,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,woff2,bin}', 'pwa-192.png', 'apple-touch-icon.png'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
+        // The page itself decides when to reload, see Update in App.tsx
+        skipWaiting: true,
       },
     }),
   ],

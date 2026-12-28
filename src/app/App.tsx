@@ -127,26 +127,39 @@ function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   );
 }
 
-/** A new version waits for the user. The note appears on the main tabs only, where it covers no buttons. */
+/** A new version takes over by itself, but the page reloads on the main tabs only, so a training is never cut off. */
 function Update({ show }: { show: boolean }) {
   const t = useT();
-  const { needRefresh: [ready, setReady], offlineReady: [offline, setOffline], updateServiceWorker } = useRegisterSW({
+  const [updated, setUpdated] = useState(false);
+  const { offlineReady: [offline, setOffline] } = useRegisterSW({
+    // Without this the library reloads the page at once, even during a training
+    onNeedReload: () => setUpdated(true),
     onRegisteredSW: (_, reg) => {
       if (reg) document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && navigator.onLine && void reg.update().catch(() => {}));
     },
   });
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    // Without a controller this is the first visit, not an update
+    if (!sw?.controller) return;
+    const changed = () => setUpdated(true);
+    sw.addEventListener('controllerchange', changed);
+    return () => sw.removeEventListener('controllerchange', changed);
+  }, []);
+  useEffect(() => {
+    if (updated && show) location.reload();
+  }, [updated, show]);
   // Only a note, so it leaves by itself
   useEffect(() => {
     if (!offline || !show) return;
     const id = setTimeout(() => setOffline(false), 6000);
     return () => clearTimeout(id);
   }, [offline, show, setOffline]);
-  if (!(ready || offline) || !show) return null;
+  if (!offline || !show) return null;
   return (
     <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-50 mx-auto flex max-w-md items-center gap-2 rounded-card bg-ink py-3 pr-3 pl-5 text-bg shadow-[0_12px_28px_-6px_rgba(0,0,0,.3)] lg:bottom-6">
-      <p className="flex-1 leading-snug">{ready ? t.update.available : t.update.offline}</p>
-      <button type="button" className="min-h-12 px-2 opacity-80" onClick={() => { setReady(false); setOffline(false); }}>{ready ? t.update.later : t.common.close}</button>
-      {ready && <button type="button" className="min-h-12 rounded-control bg-bg px-4 font-semibold text-ink" onClick={() => void updateServiceWorker(true)}>{t.update.now}</button>}
+      <p className="flex-1 leading-snug">{t.update.offline}</p>
+      <button type="button" className="min-h-12 px-2 opacity-80" onClick={() => setOffline(false)}>{t.common.close}</button>
     </div>
   );
 }
