@@ -16,7 +16,7 @@ const PAGE = 10;
 export function Progress() {
   const t = useT();
   const p = t.progress;
-  const { results } = useData();
+  const { results, reactive } = useData();
   const [, go] = useLocation();
   const [days, setDays] = useState(7);
   const [shown, setShown] = useState(PAGE);
@@ -24,7 +24,7 @@ export function Progress() {
   const recent = useMemo(() => inLastDays(results, days), [results, days]);
   const abilities = useMemo(() => abilityScores(results).filter((a) => a.results), [results]);
   const bests = useMemo(() => personalBests(results), [results]);
-  const awards = useMemo(() => achievementProgress(results), [results]);
+  const awards = useMemo(() => achievementProgress(results, reactive), [results, reactive]);
   const minutes = recent.reduce((s, r) => s + r.durationMs, 0) / 60_000;
 
   if (!results.length) {
@@ -45,7 +45,7 @@ export function Progress() {
       <h1 className="mt-2 mb-4 text-[36px] leading-tight">{p.title}</h1>
       <Segmented label={p.title} value={days} options={[7, 30, 90].map((d) => ({ value: d, label: p.range[d]! }))} onChange={setDays} />
       <dl className="mt-6 grid grid-cols-3 gap-3 sm:max-w-md">
-        {[[recent.length, p.trainings], [t.common.time(minutes), p.time], [t.common.days(longestStreak(results.map((r) => r.finishedAt))), p.streak]].map(([v, l]) => (
+        {[[recent.length, p.trainings], [t.common.time(minutes), p.time], [t.common.days(longestStreak([...results.map((r) => r.finishedAt), ...reactive.map((s) => s.at)])), p.streak]].map(([v, l]) => (
           <div key={l} className="flex flex-col-reverse justify-end"><dt className="text-[13px] leading-snug text-muted">{l}</dt><dd className="text-[24px] leading-tight font-bold tracking-tight tabular-nums">{v}</dd></div>
         ))}
       </dl>

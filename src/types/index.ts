@@ -126,7 +126,8 @@ export interface TrainingProgram {
 
 export type AchievementId =
   | 'first-training' | 'scanning-master' | 'quick-thinker' | 'perfect-round' | 'focus-master'
-  | 'streak-3' | 'streak-7' | 'streak-30' | 'sessions-10' | 'sessions-50' | 'sessions-100' | 'all-exercises' | 'level-five';
+  | 'streak-3' | 'streak-7' | 'streak-30' | 'sessions-10' | 'sessions-50' | 'sessions-100' | 'all-exercises' | 'level-five'
+  | 'rfi-first' | 'rfi-dynamic' | 'rfi-space' | 'rfi-switcher' | 'rfi-focus' | 'rfi-rules' | 'rfi-chaos' | 'rfi-consistency';
 export interface Achievement { id: AchievementId; unlockedAt: number }
 
 export interface PersonalBest {
@@ -138,7 +139,7 @@ export interface PersonalBest {
   achievedAt: number;
 }
 
-export type ChallengeKind = 'accuracy' | 'complete' | 'program';
+export type ChallengeKind = 'accuracy' | 'complete' | 'program' | 'reactive';
 export interface DailyChallenge {
   date: string;
   kind: ChallengeKind;

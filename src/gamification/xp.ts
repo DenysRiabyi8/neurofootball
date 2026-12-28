@@ -1,4 +1,4 @@
-import type { DailyChallenge, ExerciseResult, ResultSummary, Level } from '@/types';
+import type { DailyChallenge, ResultSummary, Level } from '@/types';
 
 /** XP rewards time spent and tasks solved. Below this accuracy only the time counts, so rushing does not pay. */
 const MIN_ACCURACY = 50;
@@ -23,5 +23,5 @@ export function playerLevel(totalXp: number) {
   return { level, into, need: xpToNext(level), share: into / xpToNext(level) };
 }
 
-export const totalXp = (results: Pick<ExerciseResult, 'xp'>[], challenges: DailyChallenge[]) =>
+export const totalXp = (results: { xp: number }[], challenges: DailyChallenge[]) =>
   results.reduce((s, r) => s + r.xp, 0) + challenges.reduce((s, c) => s + (c.completedAt ? c.xp : 0), 0);

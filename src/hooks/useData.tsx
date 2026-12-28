@@ -4,6 +4,7 @@ import { DEFAULT_PREFS, defaultProfile } from '@/config/defaults';
 import { db } from '@/database/db';
 import { en } from '@/locales/en';
 import { type Dict, uk } from '@/locales/uk';
+import type { ReactiveTrainingSession } from '@/reactive/core/types';
 import { sound } from '@/services/sound';
 import { speech } from '@/services/speech';
 import type { Achievement, DailyChallenge, ExerciseResult, TrainingProgram, UserPreferences, UserProfile } from '@/types';
@@ -15,6 +16,8 @@ export interface AppData {
   /** Newest first. */
   results: ExerciseResult[];
   programs: TrainingProgram[];
+  /** Reactive trainings, newest first. They share XP, the streak and achievements. */
+  reactive: ReactiveTrainingSession[];
   achievements: Achievement[];
   challenges: DailyChallenge[];
 }
@@ -22,11 +25,11 @@ export interface AppData {
 const DataContext = createContext<AppData | null>(null);
 
 async function load(): Promise<AppData> {
-  const [profile, prefs, results, programs, achievements, challenges] = await Promise.all([
+  const [profile, prefs, results, programs, achievements, challenges, reactive] = await Promise.all([
     db.profile.get('me'), db.prefs.get('me'), db.results.orderBy('finishedAt').reverse().toArray(),
-    db.programs.orderBy('createdAt').reverse().toArray(), db.achievements.toArray(), db.challenges.toArray(),
+    db.programs.orderBy('createdAt').reverse().toArray(), db.achievements.toArray(), db.challenges.toArray(), db.rfiSessions.orderBy('at').reverse().toArray(),
   ]);
-  return { profile: profile ?? defaultProfile(), isNew: !profile, prefs: { ...DEFAULT_PREFS, ...prefs }, results, programs, achievements, challenges };
+  return { profile: profile ?? defaultProfile(), isNew: !profile, prefs: { ...DEFAULT_PREFS, ...prefs }, results, programs, achievements, challenges, reactive };
 }
 
 export function DataProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {

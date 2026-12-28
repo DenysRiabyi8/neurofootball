@@ -1,5 +1,6 @@
 import { sessionLoad } from '@/aerobic/core/formulas';
 import type { NeuroDB } from '@/database/db';
+import { cycleTables, refreshCycle } from '@/reactive/calendar';
 import { dayKey, uid } from '@/utils/date';
 import { emptyCalendar } from './calendar';
 import { afterBreak, breakCut, decideLift, decideSession, NEW_LIFT } from './core/adapt';
@@ -14,8 +15,8 @@ export const defaultStrengthProfile = (): StrengthProfile => ({
   lifts: {}, choice: {}, volume: 1, cleanSessions: 0, easyNext: false, updatedAt: 0,
 });
 
-export const strengthTables = (db: NeuroDB) => [db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft];
-const tables = (db: NeuroDB) => [...strengthTables(db), db.aeroProfile, db.aeroPlans];
+export const strengthTables = (db: NeuroDB) => [db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.rfiProfile, db.rfiCycles, db.rfiSessions, db.rfiTests];
+const tables = (db: NeuroDB) => [...new Set([...strengthTables(db), ...cycleTables(db)])];
 
 async function context(db: NeuroDB) {
   const [profile, tests, plans, logs, calendar, running] = await Promise.all([db.strProfile.get('me'), db.strTests.toArray(), db.strPlans.toArray(), db.strLogs.toArray(), db.aeroProfile.get('me'), db.aeroPlans.toArray()]);
@@ -26,6 +27,7 @@ async function context(db: NeuroDB) {
 export async function refreshStrength(db: NeuroDB, now: number) {
   const c = await context(db);
   if (c.plan) await db.strPlans.put(replanStrength(c.plan, c.profile, c.calendar, c.runs, dayKey(now), strengthDone(c.plan, c.logs, c.tests)));
+  await refreshCycle(db, now);
 }
 
 export const saveStrengthProfile = (db: NeuroDB, patch: Partial<StrengthProfile>, now = Date.now()) =>
@@ -56,6 +58,7 @@ export const createStrengthPlan = (db: NeuroDB, weeks: Weeks, start: string, goa
     await db.strPlans.toCollection().modify({ active: false });
     const plan = buildStrengthPlan({ id: uid(), createdAt: now, start, weeks, profile, calendar: c.calendar, runs: c.runs, today: dayKey(now) });
     await db.strPlans.put(plan);
+    await refreshCycle(db, now);
     return plan;
   });
 export const stopStrengthPlan = (db: NeuroDB) => db.strPlans.toCollection().modify({ active: false });

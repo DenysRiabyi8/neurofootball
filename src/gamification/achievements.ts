@@ -1,11 +1,13 @@
+import { mondayOf } from '@/aerobic/core/days';
 import { exercisesOf } from '@/config/exercises';
+import type { ReactiveExerciseId, ReactiveTrainingSession } from '@/reactive/core/types';
 import { EXERCISE_IDS, type AchievementId, type ExerciseResult } from '@/types';
 import { longestStreak } from './streak';
 
 export interface AchievementProgress { id: AchievementId; have: number; need: number }
 
 /** Progress is computed from history alone, so it stays correct after an import. */
-export function achievementProgress(results: ExerciseResult[]): AchievementProgress[] {
+export function achievementProgress(results: ExerciseResult[], reactive: ReactiveTrainingSession[] = []): AchievementProgress[] {
   const n = results.length;
   const sessions = new Set(results.map((r) => r.sessionId)).size;
   const scanning = new Set(exercisesOf('scanning').map((e) => e.id));
@@ -14,7 +16,7 @@ export function achievementProgress(results: ExerciseResult[]): AchievementProgr
   const quick = results.some((r) => r.rtMedian !== undefined && r.rtMedian < 450 && r.accuracy !== null && r.accuracy >= 90 && r.tasks >= 10);
   const perfect = results.some((r) => r.accuracy === 100 && r.source === 'measured' && r.tasks >= 4);
   const focus = Math.max(0, ...minutesPerSession(results));
-  const streak = longestStreak(results.map((r) => r.finishedAt));
+  const streak = longestStreak([...results.map((r) => r.finishedAt), ...reactive.map((s) => s.at)]);
   const list: [AchievementId, number, number][] = [
     ['first-training', n, 1],
     ['perfect-round', +perfect, 1],
@@ -29,8 +31,26 @@ export function achievementProgress(results: ExerciseResult[]): AchievementProgr
     ['sessions-10', sessions, 10],
     ['sessions-50', sessions, 50],
     ['sessions-100', sessions, 100],
+    ...reactiveProgress(reactive),
   ];
   return list.map(([id, have, need]) => ({ id, have: Math.min(have, need), need }));
+}
+
+/** Only finished work and accuracy count here. Speed and own ratings bring nothing. */
+function reactiveProgress(sessions: ReactiveTrainingSession[]): [AchievementId, number, number][] {
+  const items = sessions.flatMap((s) => s.items);
+  const exact = (id: ReactiveExerciseId, level: number, accuracy: number) => +items.some((i) => i.exercise === id && i.level >= level && i.metrics !== null && i.metrics.trials >= 20 && i.metrics.accuracy >= accuracy);
+  const rounds = (id: ReactiveExerciseId, level = 1) => items.filter((i) => i.exercise === id && i.level >= level).reduce((n, i) => n + i.rounds.length, 0);
+  return [
+    ['rfi-first', sessions.length, 1],
+    ['rfi-dynamic', new Set(items.map((i) => i.exercise)).size, 5],
+    ['rfi-space', rounds('dynamic-space'), 15],
+    ['rfi-switcher', exact('decision-override', 3, 85), 1],
+    ['rfi-focus', exact('priority-reaction', 3, 90), 1],
+    ['rfi-rules', exact('rule-shift', 4, 90), 1],
+    ['rfi-chaos', rounds('chaos-football', 3), 10],
+    ['rfi-consistency', new Set(sessions.map((s) => mondayOf(s.day))).size, 4],
+  ];
 }
 
 function minutesPerSession(results: ExerciseResult[]) {
