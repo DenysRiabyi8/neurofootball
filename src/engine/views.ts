@@ -78,7 +78,7 @@ export type Input =
   | { t: 'tokens'; tokens: Token[] }
   | { t: 'review'; missed: number[] | null };
 
-export type Cue = 'scan' | 'count' | 'go' | 'ok' | 'bad' | 'rule' | 'approach' | 'finish' | Tone;
+export type Cue = 'scan' | 'count' | 'go' | 'ok' | 'bad' | 'rule' | 'approach' | 'rest' | 'finish' | Tone;
 export type Speech =
   | { t: 'actions'; ids: string[] }
   | { t: 'math'; text: string }

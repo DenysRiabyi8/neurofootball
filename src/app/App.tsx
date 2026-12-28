@@ -14,6 +14,8 @@ import { ProgramPage, ProgramRun } from '@/pages/ProgramPages';
 import { Progress } from '@/pages/Progress';
 import { RunPage } from '@/pages/RunPage';
 import { ModulePage, Programs, Training } from '@/pages/Training';
+import { sound } from '@/services/sound';
+import { speech } from '@/services/speech';
 
 /** Loaded apart from the main code. Suspense would hold the finished page back for up to half a second. */
 function lazySection(load: () => Promise<{ default: ComponentType }>) {
@@ -59,7 +61,10 @@ function Shell() {
 
   // Ready before the first tap, without slowing the start
   useEffect(() => {
-    const id = setTimeout(() => void Promise.all([loadAerobic(), loadStrength(), loadIntervals()]).catch(() => {}), 1500);
+    const id = setTimeout(() => {
+      sound.pack.preload();
+      void Promise.all([loadAerobic(), loadStrength(), loadIntervals(), speech.pack.load()]).catch(() => {});
+    }, 1500);
     return () => clearTimeout(id);
   }, []);
 

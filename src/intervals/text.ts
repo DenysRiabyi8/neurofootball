@@ -18,7 +18,7 @@ const uk = {
   kinds: { ready: 'Приготуйся', work: 'Робота', rest: 'Відпочинок', open: 'До кнопки', setRest: 'Відпочинок між серіями' },
   rep: (a: number, b: number) => `Повтор ${a} з ${b}`, set: (a: number, b: number) => `Серія ${a} з ${b}`, left: 'Лишилося', next: 'Далі', last: 'Останній відрізок', paused: 'Пауза', pause: 'Пауза', resume: 'Продовжити', finishPart: 'Готово, далі', back: 'Назад на відрізок', skip: 'Наступний відрізок', stop: 'Завершити',
   hidden: 'Застосунок був згорнутий, частина сигналів могла пропасти.', stopTitle: 'Завершити тренування?', stopText: (a: number, b: number) => `Виконано ${a} з ${b}.`, stopSave: 'Завершити й зберегти', stopDrop: 'Вийти без збереження', stay: 'Повернутися',
-  finished: 'Готово', finishedText: 'Збережено в «Мої інтервали».', time: 'Час', repsDone: 'Виконано повторів', again: 'Ще раз', close: 'До списку', sayFinish: 'Готово',
+  finished: 'Готово', finishedText: 'Збережено в «Мої інтервали».', time: 'Час', repsDone: 'Виконано повторів', again: 'Ще раз', close: 'До списку', sayLast: 'Останній повтор', sayFinish: 'Тренування завершено',
 };
 type Dict = typeof uk;
 
@@ -40,7 +40,7 @@ const en: Dict = {
   kinds: { ready: 'Get ready', work: 'Work', rest: 'Rest', open: 'Until tapped', setRest: 'Rest between sets' },
   rep: (a, b) => `Repeat ${a} of ${b}`, set: (a, b) => `Set ${a} of ${b}`, left: 'Left', next: 'Next', last: 'Last part', paused: 'Paused', pause: 'Pause', resume: 'Resume', finishPart: 'Done, next', back: 'Back one part', skip: 'Next part', stop: 'Finish',
   hidden: 'The app was in the background, some signals may be missing.', stopTitle: 'Finish the session?', stopText: (a, b) => `${a} of ${b} done.`, stopSave: 'Finish and save', stopDrop: 'Leave without saving', stay: 'Go back',
-  finished: 'Done', finishedText: 'Saved to My intervals.', time: 'Time', repsDone: 'Repeats done', again: 'Again', close: 'To the list', sayFinish: 'Done',
+  finished: 'Done', finishedText: 'Saved to My intervals.', time: 'Time', repsDone: 'Repeats done', again: 'Again', close: 'To the list', sayLast: 'Last repeat', sayFinish: 'Session finished',
 };
 
 export const useI = (): Dict => (useData().prefs.lang === 'en' ? en : uk);

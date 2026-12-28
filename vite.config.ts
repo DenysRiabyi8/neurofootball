@@ -38,7 +38,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'pwa-192.png', 'apple-touch-icon.png'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2,bin}', 'pwa-192.png', 'apple-touch-icon.png'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
       },

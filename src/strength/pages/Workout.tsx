@@ -4,6 +4,7 @@ import { useLocation } from 'wouter';
 import { BottomBar, Choice, Effort, Note, Scale, SymptomPicker } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { type TimerEvent, useTimer } from '@/aerobic/ui/useTimer';
+import { speech } from '@/services/speech';
 import { db } from '@/database/db';
 import { Button, cx, Section, Sheet, Stepper } from '@/design-system/ui';
 import { useData } from '@/hooks/useData';
@@ -249,7 +250,10 @@ function Rest({ sec, item, set, hint, failed, onDone }: { sec: number; item: Ite
   const [extra, setExtra] = useState(0);
   const total = (sec + extra) * 1000;
   const events = useMemo<TimerEvent[]>(() => [...[3, 2, 1].map((n) => ({ at: total - n * 1000, cue: 'count' as const })), { at: total, cue: 'go' }], [total]);
-  const timer = useTimer(events, total, onDone);
+  const timer = useTimer(events, total, () => {
+    speech.say(r.sayNext);
+    onDone();
+  });
   const { start, jump, now } = timer;
   useEffect(() => void start(), [start]);
   // More rest moves the signals too

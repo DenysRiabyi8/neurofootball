@@ -1,59 +1,107 @@
+import signalsUrl from '@/assets/audio/signals.bin?url';
+import signals from '@/assets/audio/signals.json';
 import type { Cue } from '@/engine/views';
+import { Pack } from './pack';
 
-interface Note { f: number; at: number; len: number; type?: OscillatorType; gain?: number; to?: number }
+/** Seconds after a signal starts before a voice may join in. */
+const LEAD: Partial<Record<Cue, number>> = { go: 0.55, rest: 0.6, finish: 1, rule: 0.6, approach: 0.4 };
 
-const CUES: Record<Cue, Note[]> = {
-  scan: [{ f: 880, at: 0, len: 0.14, type: 'triangle' }],
-  count: [{ f: 520, at: 0, len: 0.09 }],
-  go: [{ f: 784, at: 0, len: 0.26, type: 'triangle' }],
-  ok: [{ f: 660, at: 0, len: 0.08, gain: 0.5 }, { f: 990, at: 0.08, len: 0.12, gain: 0.5 }],
-  bad: [{ f: 220, at: 0, len: 0.18, gain: 0.5 }],
-  rule: [{ f: 587, at: 0, len: 0.12, type: 'triangle' }, { f: 784, at: 0.15, len: 0.12, type: 'triangle' }, { f: 587, at: 0.3, len: 0.18, type: 'triangle' }],
-  approach: [{ f: 700, at: 0, len: 0.12, type: 'triangle' }, { f: 700, at: 0.2, len: 0.2, type: 'triangle' }],
-  finish: [{ f: 523, at: 0, len: 0.12, gain: 0.6 }, { f: 659, at: 0.12, len: 0.12, gain: 0.6 }, { f: 784, at: 0.24, len: 0.28, gain: 0.6 }],
-  low: [{ f: 260, at: 0, len: 0.4, type: 'triangle' }],
-  high: [{ f: 1150, at: 0, len: 0.4, type: 'triangle' }],
-  double: [{ f: 620, at: 0, len: 0.13, type: 'square', gain: 0.45 }, { f: 620, at: 0.22, len: 0.13, type: 'square', gain: 0.45 }],
-  rise: [{ f: 400, to: 900, at: 0, len: 0.4, type: 'triangle' }],
-};
+/** MP3 adds a few hundredths of a second of silence in front. A timer signal has to start on time, so it is skipped. */
+const onsets = new WeakMap<AudioBuffer, number>();
+function onset(b: AudioBuffer) {
+  let sec = onsets.get(b);
+  if (sec === undefined) {
+    const first = b.getChannelData(0).findIndex((x) => Math.abs(x) > 0.004);
+    sec = Math.max(0, first) / b.sampleRate;
+    onsets.set(b, sec);
+  }
+  return sec;
+}
 
 class Sound {
   private ctx: AudioContext | null = null;
+  readonly pack = new Pack(signalsUrl, signals);
   enabled = true;
   volume = 0.8;
+  /** On an iPhone the signals are heard even with the ringer switch on silent. */
+  overMute = true;
+  private voiceFrom = 0;
 
   /** Browsers allow audio only after a tap, so every start button calls this. */
   unlock() {
     try {
-      this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
-      if (this.ctx.state !== 'running') void this.ctx.resume();
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = this.overMute ? 'playback' : 'ambient';
+      if (!this.ctx) {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        // A call or another app stops the audio. It comes back with the app or with the next tap
+        const resume = () => document.visibilityState === 'visible' && this.wake();
+        document.addEventListener('visibilitychange', resume);
+        document.addEventListener('pointerup', resume);
+      }
+      this.wake();
     } catch {
       this.ctx = null;
     }
+    this.pack.preload();
+  }
+
+  private wake() {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
   }
 
   /** `delay` in seconds lets a timer place a signal exactly, ahead of its own tick. */
   play(cue: Cue, delay = 0) {
     const { ctx } = this;
     if (!ctx || !this.enabled || this.volume <= 0) return;
-    if (ctx.state !== 'running') void ctx.resume();
-    for (const n of CUES[cue]) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const t = ctx.currentTime + delay + n.at;
-      const peak = this.volume * (n.gain ?? 0.9);
-      osc.type = n.type ?? 'sine';
-      osc.frequency.setValueAtTime(n.f, t);
-      if (n.to) osc.frequency.linearRampToValueAtTime(n.to, t + n.len);
-      // Short ramps instead of clicks
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(peak, t + 0.012);
-      gain.gain.setValueAtTime(peak, t + n.len - 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + n.len);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + n.len + 0.02);
-    }
+    this.wake();
+    const at = ctx.currentTime + delay;
+    this.voiceFrom = at + (LEAD[cue] ?? 0.2);
+    const buffer = this.pack.buffers.get(cue);
+    if (buffer) this.start(buffer, at);
+    else this.beep(at, cue === 'go' || cue === 'finish' || cue === 'high' ? 1100 : 660);
+  }
+
+  /** Plays recordings one after another, after the signal that is sounding now. Returns a way to stop them. */
+  sequence(buffers: AudioBuffer[]) {
+    const { ctx } = this;
+    if (!ctx || this.volume <= 0) return () => {};
+    this.wake();
+    let at = Math.max(ctx.currentTime, this.voiceFrom);
+    const nodes = buffers.map((b) => {
+      const node = this.start(b, at);
+      at += b.duration - onset(b) + 0.03;
+      return node;
+    });
+    return () => nodes.forEach((n) => n.stop());
+  }
+  get ready() {
+    return this.ctx !== null;
+  }
+
+  private start(buffer: AudioBuffer, at: number) {
+    const node = this.ctx!.createBufferSource();
+    const gain = this.ctx!.createGain();
+    node.buffer = buffer;
+    gain.gain.value = this.volume;
+    node.connect(gain).connect(this.ctx!.destination);
+    node.start(at, onset(buffer));
+    return node;
+  }
+
+  /** Stands in while the recordings are not loaded, so a timer is never silent. */
+  private beep(at: number, f: number) {
+    const osc = this.ctx!.createOscillator();
+    const gain = this.ctx!.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(this.volume, at + 0.012);
+    gain.gain.setValueAtTime(this.volume, at + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+    osc.connect(gain).connect(this.ctx!.destination);
+    osc.start(at);
+    osc.stop(at + 0.2);
   }
 }
 

@@ -7,6 +7,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   volume: 0.8,
   sounds: true,
   speech: true,
+  overMute: true,
   sessionMinutes: 10,
   colorActions: { green: 'dribble', red: 'stop', blue: 'feint', yellow: 'turn', violet: 'switchFoot', orange: 'accelerate' },
   customActions: [],

@@ -79,7 +79,7 @@ export function sessionSounds(segments: Segment[]): SoundEvent[] {
   segments.forEach((s, i) => {
     const at = s.start * 1000;
     if (s.kind === 'work') out.push({ at, cue: 'go' });
-    else if (segments[i - 1]?.kind === 'work') out.push({ at, cue: 'double' });
+    else if (segments[i - 1]?.kind === 'work') out.push({ at, cue: 'rest' });
     else if (i) out.push({ at, cue: 'scan' });
     if (s.sec >= 10) for (const n of [3, 2, 1]) out.push({ at: at + (s.sec - n) * 1000, cue: 'count' });
     if (s.kind === 'work' && s.sec >= 120) out.push({ at: at + s.sec * 500, cue: 'approach' });

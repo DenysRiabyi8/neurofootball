@@ -101,10 +101,11 @@ export function Profile() {
       <Section title={p.sound}>
         <Toggle label={p.sounds} checked={prefs.sounds} onChange={(sounds) => void savePrefs({ sounds })} />
         <Toggle label={p.speech} note={speech.hasVoice(prefs.lang) ? p.speechNote : p.noVoice} checked={prefs.speech} onChange={(on) => void savePrefs({ speech: on })} />
+        {'audioSession' in navigator && <Toggle label={p.overMute} note={p.overMuteNote} checked={prefs.overMute} onChange={(overMute) => void savePrefs({ overMute })} />}
         <label className="mt-1 block"><span className="flex justify-between"><span>{p.volume}</span><span className="text-muted tabular-nums">{Math.round(prefs.volume * 100)}%</span></span>
           <input type="range" className="range" min={0} max={1} step={0.1} value={prefs.volume} onChange={(e) => void savePrefs({ volume: Number(e.target.value) })} />
         </label>
-        <Button variant="outline" className="mt-1 w-full" onClick={() => { sound.unlock(); sound.play('scan'); speech.say(t.stage.right); }}><Volume2 size={20} />{p.test}</Button>
+        <Button variant="outline" className="mt-1 w-full" onClick={() => { sound.unlock(); sound.play('go'); speech.say(t.stage.right); }}><Volume2 size={20} />{p.test}</Button>
       </Section>
 
       <Section title={p.data}>

@@ -70,7 +70,6 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
     if (armed) start();
     return () => {
       armed = false;
-      speech.stop();
     };
   }, [start]);
 
@@ -84,9 +83,10 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
   useEffect(() => {
     if (!timer.running || spoken.current === index) return;
     spoken.current = index;
-    // Short parts have no time for words, the signals say enough
-    if (now.label.trim() || now.kind === 'open' || now.sec >= 60) speech.say(now.label.trim() || t.kinds[now.kind]);
-  }, [index, timer.running, now, t]);
+    const last = isWork(now) && total > 1 && now.rep === total;
+    // Very short parts have no time for words, the signals say enough
+    if (now.sec >= 5) speech.say(now.label.trim() || (last ? t.sayLast : t.kinds[now.kind]));
+  }, [index, timer.running, now, t, total]);
 
   const jump = (to: number) => {
     jumped.current += to * 1000 - timer.now();
@@ -100,6 +100,7 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
     jumped.current += end * 1000 - timer.now();
     timer.pause();
     sound.play('finish');
+    speech.say(t.sayFinish);
     save(summary(end * 1000));
   };
   const back = () => {
@@ -110,7 +111,7 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
     jump(list[to]!.start);
   };
   const resume = () => { setBegun(true); timer.start(); };
-  const ask = () => { timer.pause(); setLeaving(true); };
+  const ask = () => { speech.stop(); timer.pause(); setLeaving(true); };
 
   const shown = open ? clock(Math.max(0, sec - now.start)) : (() => {
     const left = Math.max(0, Math.ceil(now.start + now.sec - sec - 0.001));
@@ -147,7 +148,7 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
           {open && timer.running && <button type="button" onClick={() => forward(true)} className="mb-3 min-h-18 w-full rounded-control bg-white text-[22px] font-bold text-[#151622]">{t.finishPart}</button>}
           <div className="grid grid-cols-[64px_1fr_64px] gap-3">
             <button type="button" aria-label={t.back} title={t.back} onClick={back} className="grid min-h-16 place-items-center rounded-control bg-white/15"><SkipBack size={24} /></button>
-            <button type="button" onClick={() => (timer.running ? timer.pause() : resume())} className={cx('flex min-h-16 items-center justify-center gap-2.5 rounded-control text-[20px] font-bold', open && timer.running ? 'bg-white/15' : 'bg-white text-[#151622]')}>{timer.running ? <><Pause size={24} />{t.pause}</> : <><Play size={24} />{begun ? t.resume : t.start}</>}</button>
+            <button type="button" onClick={() => (timer.running ? (speech.stop(), timer.pause()) : resume())} className={cx('flex min-h-16 items-center justify-center gap-2.5 rounded-control text-[20px] font-bold', open && timer.running ? 'bg-white/15' : 'bg-white text-[#151622]')}>{timer.running ? <><Pause size={24} />{t.pause}</> : <><Play size={24} />{begun ? t.resume : t.start}</>}</button>
             <button type="button" aria-label={t.skip} title={t.skip} onClick={() => forward(false)} className="grid min-h-16 place-items-center rounded-control bg-white/15"><SkipForward size={24} /></button>
           </div>
         </footer>
@@ -157,7 +158,7 @@ function Running({ plan, onDone }: { plan: IntervalPlan; onDone: (r: Result) => 
         <div className="flex flex-col gap-3">
           <Button disabled={progress.seconds < 1} onClick={() => save(summary(timer.now()))}>{t.stopSave}</Button>
           <Button variant="outline" onClick={() => setLeaving(false)}>{t.stay}</Button>
-          <Button variant="quiet" onClick={() => go('/intervals')}>{t.stopDrop}</Button>
+          <Button variant="quiet" onClick={() => { speech.stop(); go('/intervals'); }}>{t.stopDrop}</Button>
         </div>
       </Sheet>
     </>

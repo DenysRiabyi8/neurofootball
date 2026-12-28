@@ -93,7 +93,7 @@ export const timed = (list: Pick<Step, 'kind' | 'sec'>[]) => list.reduce((sum, s
 export function signals(list: Step[]) {
   const out: { at: number; cue: Cue }[] = [];
   for (const s of list) {
-    if (s.kind !== 'ready') out.push({ at: s.start * 1000, cue: isWork(s) ? 'go' : 'double' });
+    if (s.kind !== 'ready') out.push({ at: s.start * 1000, cue: isWork(s) ? 'go' : 'rest' });
     if (s.kind === 'open') continue;
     for (const left of [3, 2, 1]) if (s.sec > left) out.push({ at: (s.start + s.sec - left) * 1000, cue: 'count' });
   }

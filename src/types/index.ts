@@ -163,6 +163,8 @@ export interface UserPreferences {
   volume: number;
   sounds: boolean;
   speech: boolean;
+  /** Sound also with the ringer switch of an iPhone on silent. */
+  overMute: boolean;
   sessionMinutes: 5 | 10 | 15 | 20;
   colorActions: Record<SignalColor, string>;
   customActions: CustomAction[];

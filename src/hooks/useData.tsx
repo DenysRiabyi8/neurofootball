@@ -37,6 +37,7 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
     if (!prefs) return;
     sound.enabled = prefs.sounds;
     sound.volume = prefs.volume;
+    sound.overMute = prefs.overMute;
     speech.enabled = prefs.speech;
     speech.volume = prefs.volume;
     speech.lang = prefs.lang;
