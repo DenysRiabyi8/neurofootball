@@ -9,6 +9,7 @@ import { doneIds } from '../core/stats';
 import { currentFitness } from '../core/tests';
 import type { AerobicLog, AerobicPlan, AerobicProfile, AerobicTest, Fitness } from '../core/types';
 import { defaultAerobicProfile } from '../service';
+import type { StrengthLog } from '@/strength/core/types';
 import { en } from '../text/en';
 import { uk } from '../text/uk';
 
@@ -22,13 +23,16 @@ export interface AeroData {
   done: Set<string>;
   fitness: Fitness;
   estimatedHr: number | null;
+  /** Strength days ahead and finished strength sessions: they share the calendar. */
+  lifting: { planned: Set<string>; logs: Pick<StrengthLog, 'day' | 'rpe' | 'load'>[] };
   today: string;
 }
 const Context = createContext<AeroData | null>(null);
 
 const load = async () => {
-  const [profile, tests, logs, plans] = await Promise.all([db.aeroProfile.get('me'), db.aeroTests.orderBy('at').reverse().toArray(), db.aeroLogs.orderBy('at').reverse().toArray(), db.aeroPlans.toArray()]);
-  return { profile, tests, logs, plan: plans.find((p) => p.active) ?? null };
+  const [profile, tests, logs, plans, strengthPlans, strengthLogs] = await Promise.all([db.aeroProfile.get('me'), db.aeroTests.orderBy('at').reverse().toArray(), db.aeroLogs.orderBy('at').reverse().toArray(), db.aeroPlans.toArray(), db.strPlans.toArray(), db.strLogs.toArray()]);
+  const lifting = { planned: new Set(strengthPlans.find((p) => p.active)?.sessions.map((s) => s.day)), logs: strengthLogs };
+  return { profile, tests, logs, plan: plans.find((p) => p.active) ?? null, lifting };
 };
 
 export function AeroProvider({ children }: { children: ReactNode }) {

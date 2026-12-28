@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { Link } from 'wouter';
 import { cx } from '@/design-system/ui';
-import { SOURCES, type SourceId, sourceUrl } from '../core/sources';
+import { SOURCES, sourceUrl } from '../core/sources';
 import { type Evidence, type Scale5, type Symptom, SYMPTOMS } from '../core/types';
 import { useA } from './useAero';
 
@@ -44,19 +44,20 @@ export function Facts({ rows }: { rows: [label: string, value: ReactNode, note?:
   );
 }
 
-export function SourceList({ ids, evidence }: { ids: SourceId[]; evidence?: Evidence }) {
+type SourceTable = Record<string, readonly [string, string, string | null]>;
+export function SourceList({ ids, evidence, table = SOURCES }: { ids: string[]; evidence?: Evidence; table?: SourceTable }) {
   const a = useA();
   return (
     <div>
       {evidence && <p className="mb-2 font-semibold">{a.evidence[evidence]}</p>}
       <ul className="space-y-1">
         {ids.map((id) => {
-          const pmid = SOURCES[id][2];
+          const [title, link, pmid] = table[id]!;
           return (
             <li key={id}>
-              <a href={sourceUrl(id)} target="_blank" rel="noreferrer" className="flex min-h-12 items-start gap-2.5 py-1.5 text-[15px] leading-snug text-muted">
+              <a href={sourceUrl(link)} target="_blank" rel="noreferrer" className="flex min-h-12 items-start gap-2.5 py-1.5 text-[15px] leading-snug text-muted">
                 <ExternalLink size={16} className="mt-1 shrink-0 text-violet-ink" aria-hidden />
-                <span lang="en">{SOURCES[id][0]}{pmid && ` PMID ${pmid}`}</span>
+                <span lang="en">{title}{pmid && ` PMID ${pmid}`}</span>
               </a>
             </li>
           );
@@ -97,14 +98,14 @@ export function Effort({ label, note, value, onChange }: { label: string; note?:
   );
 }
 
-export function SymptomPicker({ label, value, onChange }: { label: string; value: Symptom[]; onChange: (v: Symptom[]) => void }) {
+export function SymptomPicker({ label, pain, value, onChange }: { label: string; pain?: string; value: Symptom[]; onChange: (v: Symptom[]) => void }) {
   const a = useA();
   return (
     <fieldset>
       <legend className="mb-1 font-semibold">{label}</legend>
       {SYMPTOMS.map((s) => (
         <label key={s} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-line last:border-0">
-          <input type="checkbox" className="size-6 shrink-0 accent-violet" checked={value.includes(s)} onChange={(e) => onChange(e.target.checked ? [...value, s] : value.filter((x) => x !== s))} />{a.symptoms[s]}
+          <input type="checkbox" className="size-6 shrink-0 accent-violet" checked={value.includes(s)} onChange={(e) => onChange(e.target.checked ? [...value, s] : value.filter((x) => x !== s))} />{(s === 'pain' && pain) || a.symptoms[s]}
         </label>
       ))}
     </fieldset>

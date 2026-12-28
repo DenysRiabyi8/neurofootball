@@ -1,9 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { AerobicLog, AerobicPlan, AerobicProfile, AerobicTest } from '@/aerobic/core/types';
+import type { StrengthDraft, StrengthLog, StrengthPlan, StrengthProfile, StrengthTest } from '@/strength/core/types';
 import type { Achievement, DailyChallenge, ExerciseResult, TrainingProgram, TrainingSession, UserPreferences, UserProfile } from '@/types';
 
 /** Increase together with a new `this.version(n).stores().upgrade()` block below. */
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export class NeuroDB extends Dexie {
   profile!: EntityTable<UserProfile, 'id'>;
@@ -17,6 +18,11 @@ export class NeuroDB extends Dexie {
   aeroTests!: EntityTable<AerobicTest, 'id'>;
   aeroPlans!: EntityTable<AerobicPlan, 'id'>;
   aeroLogs!: EntityTable<AerobicLog, 'id'>;
+  strProfile!: EntityTable<StrengthProfile, 'id'>;
+  strTests!: EntityTable<StrengthTest, 'id'>;
+  strPlans!: EntityTable<StrengthPlan, 'id'>;
+  strLogs!: EntityTable<StrengthLog, 'id'>;
+  strDraft!: EntityTable<StrengthDraft, 'id'>;
 
   constructor(name = 'neurofootball') {
     super(name);
@@ -32,6 +38,8 @@ export class NeuroDB extends Dexie {
     });
     // Aerobic Performance adds its own tables and leaves the old ones alone
     this.version(2).stores({ aeroProfile: 'id', aeroTests: 'id, at', aeroPlans: 'id, createdAt', aeroLogs: 'id, at' });
+    // Strength & Power. `strDraft` keeps an unfinished session if the app is closed
+    this.version(3).stores({ strProfile: 'id', strTests: 'id, at', strPlans: 'id, createdAt', strLogs: 'id, at', strDraft: 'id' });
   }
 }
 

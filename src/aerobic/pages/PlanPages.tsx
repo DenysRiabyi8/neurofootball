@@ -54,7 +54,7 @@ export function PlanPage() {
   const a = useA();
   const x = a.plan;
   const f = useFormat();
-  const { plan, profile, logs, done, today, ready } = useAero();
+  const { plan, profile, logs, done, today, ready, lifting } = useAero();
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(`${today.slice(0, 7)}-01`);
@@ -89,12 +89,13 @@ export function PlanPage() {
           const match = isMatch(profile, d);
           const isDone = !!s && done.has(s.id);
           const team = profile.teamDays.includes(weekdayOf(d)) || logs.some((l) => l.day === d && l.kind === 'team');
-          const label = [f.day(d), s && x.legend[s.kind], isDone && x.legend.done, match && x.legend.match, team && x.legend.team].filter(Boolean).join(', ');
+          const lift = lifting.planned.has(d);
+          const label = [f.day(d), lift && x.legend.lift, s && x.legend[s.kind], isDone && x.legend.done, match && x.legend.match, team && x.legend.team].filter(Boolean).join(', ');
           return (
             <button key={d} type="button" aria-label={label} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}
               className={cx('flex min-h-14 flex-col items-center gap-1 rounded-xl pt-2 text-[15px] tabular-nums transition-colors', d === day && 'bg-surface', d.slice(0, 7) !== month.slice(0, 7) && 'text-muted', d === today && 'font-bold text-violet-ink')}>
               {Number(d.slice(8))}
-              <span className="flex h-4 items-center gap-1" aria-hidden>{s && <Mark kind={s.kind} done={isDone} />}{match && <Goal size={15} className="text-amber-ink" />}{team && !match && <TeamMark />}</span>
+              <span className="flex h-4 items-center gap-1" aria-hidden>{s && <Mark kind={s.kind} done={isDone} />}{lift && <LiftMark />}{match && <Goal size={15} className="text-amber-ink" />}{team && !match && <TeamMark />}</span>
             </button>
           );
         })}
@@ -104,6 +105,7 @@ export function PlanPage() {
         <li className="flex items-center gap-1.5"><Mark kind="key" done />{x.legend.done}</li>
         <li className="flex items-center gap-1.5"><Goal size={15} className="text-amber-ink" aria-hidden />{x.legend.match}</li>
         <li className="flex items-center gap-1.5"><TeamMark />{x.legend.team}</li>
+        {lifting.planned.size > 0 && <li className="flex items-center gap-1.5"><LiftMark />{x.legend.lift}</li>}
       </ul>
 
       <DayPanel key={day} day={day} />
@@ -123,13 +125,14 @@ function Mark({ kind, done }: { kind: PlannedSession['kind']; done?: boolean }) 
   if (done) return <span className="grid size-4 place-items-center rounded-full bg-mint-ink text-bg" aria-hidden><Check size={11} strokeWidth={3.5} /></span>;
   return <span aria-hidden className={cx('size-3', kind === 'key' ? 'rounded-full bg-violet' : kind === 'easy' ? 'rounded-full border-2 border-violet' : 'rotate-45 rounded-[2px] bg-violet')} />;
 }
+const LiftMark = () => <span aria-hidden className="size-2.5 rounded-[3px] border-2 border-muted" />;
 const TeamMark = () => <span aria-hidden className="h-1 w-3 rounded-full bg-muted" />;
 
 function DayPanel({ day }: { day: string }) {
   const a = useA();
   const x = a.plan;
   const f = useFormat();
-  const { plan, profile, logs, done, today } = useAero();
+  const { plan, profile, logs, done, today, lifting } = useAero();
   const [, go] = useLocation();
   const doseLabel = useDoseLabel();
   const doseOf = useDose();
@@ -151,6 +154,7 @@ function DayPanel({ day }: { day: string }) {
         </>
       ) : plan && day >= plan.start && day <= planEnd(plan) && <p className="mt-1 text-muted">{x.rest}</p>}
       {others.map((l) => <p key={l.id} className="mt-2 tabular-nums text-muted">{l.kind === 'run' ? a.protocols[l.protocolId!].name : l.kind === 'match' ? x.legend.match : a.progress.team}: {l.minutes} {a.units.min}, {a.load(l.load)}</p>)}
+      {lifting.planned.has(day) && <p className="mt-2 text-muted">{x.legend.lift}</p>}
       <div className="mt-3 border-t border-line pt-1">
         {day >= today && <Toggle label={x.match} checked={isMatch(profile, day)} onChange={(on) => void toggleMatch(db, day, on)} />}
         {day <= today && <Button variant="soft" className="mt-2 w-full" onClick={() => setSheet('load')}>{x.addLoad}</Button>}

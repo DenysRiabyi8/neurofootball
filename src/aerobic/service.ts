@@ -1,4 +1,5 @@
 import type { NeuroDB } from '@/database/db';
+import { refreshStrength, strengthTables } from '@/strength/service';
 import { dayKey, uid } from '@/utils/date';
 import { applyDecision, decide } from './core/adapt';
 import { estimatedHrMax, sessionLoad } from './core/formulas';
@@ -23,14 +24,13 @@ async function context(db: NeuroDB) {
   return { profile: p, tests, logs, plan: plans.find((x) => x.active), fitness: currentFitness(tests, p.hrMax, user?.age ? estimatedHrMax(user.age) : null) };
 }
 
-/** Lays the days ahead out again after any change that affects them. */
+/** Lays the days ahead out again after any change that affects them. Strength sessions follow the new running days. */
 async function refreshPlan(db: NeuroDB, now: number) {
   const c = await context(db);
-  if (!c.plan) return;
-  const today = dayKey(now);
-  await db.aeroPlans.put(replan(c.plan, c.profile, c.fitness, retestOf(c.tests), today, doneIds(c.plan, c.logs, c.tests)));
+  if (c.plan) await db.aeroPlans.put(replan(c.plan, c.profile, c.fitness, retestOf(c.tests), dayKey(now), doneIds(c.plan, c.logs, c.tests)));
+  await refreshStrength(db, now);
 }
-const tables = (db: NeuroDB) => [db.aeroProfile, db.aeroTests, db.aeroPlans, db.aeroLogs, db.profile];
+const tables = (db: NeuroDB) => [db.aeroProfile, db.aeroTests, db.aeroPlans, db.aeroLogs, db.profile, ...strengthTables(db)];
 
 export const saveAerobicProfile = (db: NeuroDB, patch: Partial<AerobicProfile>, now = Date.now()) =>
   db.transaction('rw', tables(db), async () => {
@@ -43,6 +43,13 @@ export const saveAerobicProfile = (db: NeuroDB, patch: Partial<AerobicProfile>, 
       next.lastUp = {};
     }
     await db.aeroProfile.put(next);
+    await refreshPlan(db, now);
+  });
+
+/** Team days, the match weekday and the health pause are shared with the strength module. */
+export const saveCalendar = (db: NeuroDB, patch: Partial<Pick<AerobicProfile, 'teamDays' | 'matchWeekday' | 'hold'>>, now = Date.now()) =>
+  db.transaction('rw', tables(db), async () => {
+    await db.aeroProfile.put({ ...((await db.aeroProfile.get('me')) ?? defaultAerobicProfile()), ...patch });
     await refreshPlan(db, now);
   });
 
@@ -61,17 +68,23 @@ export const createPlan = (db: NeuroDB, weeks: Weeks, start: string, goal: Goal,
     await db.aeroPlans.toCollection().modify({ active: false });
     const plan = buildPlan({ id: uid(), createdAt: now, start, weeks, profile, fitness: c.fitness, retest: retestOf(c.tests), today: dayKey(now) });
     await db.aeroPlans.put(plan);
+    await refreshStrength(db, now);
     return plan;
   });
 
-export const stopPlan = (db: NeuroDB) => db.aeroPlans.toCollection().modify({ active: false });
+export const stopPlan = (db: NeuroDB, now = Date.now()) =>
+  db.transaction('rw', tables(db), async () => {
+    await db.aeroPlans.toCollection().modify({ active: false });
+    await refreshStrength(db, now);
+  });
 
-export const moveSession = (db: NeuroDB, planId: string, id: string, day: string) =>
-  db.transaction('rw', db.aeroPlans, async () => {
+export const moveSession = (db: NeuroDB, planId: string, id: string, day: string, now = Date.now()) =>
+  db.transaction('rw', tables(db), async () => {
     const plan = await db.aeroPlans.get(planId);
     if (!plan) return;
     const sessions = plan.sessions.map((s) => (s.id === id ? { ...s, day } : s)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     await db.aeroPlans.put({ ...plan, sessions });
+    await refreshStrength(db, now);
   });
 
 export const saveTest = (db: NeuroDB, testId: TestId, input: TestInput, hrMax: number | null, now = Date.now()) =>

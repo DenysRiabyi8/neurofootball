@@ -124,7 +124,7 @@ function Detail({ id, planned, back }: { id: ProtocolId; planned?: PlannedSessio
 function ReadyCheck({ id, level, light, planned, onBack }: { id: ProtocolId; level: number; light: boolean; planned?: PlannedSession; onBack: () => void }) {
   const a = useA();
   const r = a.ready;
-  const { profile, logs, today, fitness } = useAero();
+  const { profile, logs, today, fitness, lifting } = useAero();
   const [, go] = useLocation();
   const doseLabel = useDoseLabel();
   const [marks, setMarks] = useState<Partial<Record<'sleep' | 'fatigue' | 'legs' | 'mood', Scale5>>>({});
@@ -141,7 +141,7 @@ function ReadyCheck({ id, level, light, planned, onBack }: { id: ProtocolId; lev
     const lastKey = logs.find((l) => l.kind === 'run' && l.protocolId && PROTOCOLS[l.protocolId].family !== 'easy');
     setResult(readiness({ ...marks, symptoms } as Readiness, {
       sinceMatch: since !== null && since >= 0 && (match.since === null || since < match.since) ? since : match.since, toMatch: match.to,
-      sinceKey: lastKey ? daysBetween(lastKey.day, today) : null, yesterdayRpe: hardestOn(logs, shiftDay(today, -1)),
+      sinceKey: lastKey ? daysBetween(lastKey.day, today) : null, yesterdayRpe: hardestOn([...logs, ...lifting.logs], shiftDay(today, -1)),
     }, key));
     scrollTo(0, 0);
   };

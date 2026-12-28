@@ -152,6 +152,7 @@ export const en: Dict = {
   training: {
     title: 'Training', programs: 'Ready programs', mine: 'My programs', create: 'Create your own training', progress: 'Levels passed',
     running: 'Aerobic power', runningNote: 'Running: tests, timed intervals, a program between matches',
+    strength: 'Strength and power', strengthNote: 'Gym, dumbbells or body weight: tests and an adaptive program',
     allPrograms: 'All programs', programCount: (n) => `All ${n}`, startProgram: 'Start program', restBetween: 'Rest between exercises', duplicate: 'Use as a base',
   },
   programs: {
@@ -231,7 +232,7 @@ export const en: Dict = {
     skill: 'Training level', skills: { beginner: 'Beginner', amateur: 'Amateur', academy: 'Academy', pro: 'Professional' },
     app: 'App', language: 'Language', theme: 'Theme', themes: { light: 'Light', dark: 'Dark', system: 'System' }, sound: 'Sound', sounds: 'Sound signals', volume: 'Volume', speech: 'Spoken commands', speechNote: 'The app reads commands and sums aloud.', noVoice: 'This device has no voice for the chosen language, so commands are on screen only.', test: 'Test the sound',
     sessionLength: 'Daily training length', data: 'Data', export: 'Export data', exportNote: 'A JSON file with all history and settings', import: 'Import data', importNote: 'Adds history from a file to what you have', reset: 'Reset statistics',
-    resetTitle: 'Reset all statistics?', resetText: 'History, XP, records, achievements, running tests and running programs will be deleted for good. Your profile and programs stay. You can export first.', resetConfirm: 'Delete statistics', resetDone: 'Statistics reset',
+    resetTitle: 'Reset all statistics?', resetText: 'History, XP, records, achievements, running and strength tests and programs will be deleted for good. Your profile and programs stay. You can export first.', resetConfirm: 'Delete statistics', resetDone: 'Statistics reset',
     importTitle: 'Import this file?', importText: (n, date) => `File from ${date}: ${pl(n, 'result')}. History will be added to yours; profile and settings will be replaced.`, importConfirm: 'Import', importDone: (n) => `Results imported: ${n}`,
     importErrors: { 'not-json': 'This is not a JSON file. Choose a file made by export.', 'wrong-file': 'This file is not from NeuroFootball.', 'newer-version': 'The file comes from a newer version. Update the app first.', damaged: 'The file is damaged, nothing was changed.' },
     exportDone: 'File saved', install: 'Install on your phone', actions: 'Commands and colors',

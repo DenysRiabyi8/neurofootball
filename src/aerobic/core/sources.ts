@@ -44,7 +44,4 @@ export const SOURCES = {
 } as const satisfies Record<string, readonly [string, string, string | null]>;
 
 export type SourceId = keyof typeof SOURCES;
-export const sourceUrl = (id: SourceId) => {
-  const link = SOURCES[id][1];
-  return link.startsWith('http') ? link : `https://doi.org/${encodeURI(link).replace(/</g, '%3C').replace(/>/g, '%3E')}`;
-};
+export const sourceUrl = (link: string) => (link.startsWith('http') ? link : `https://doi.org/${encodeURI(link).replace(/</g, '%3C').replace(/>/g, '%3E')}`);

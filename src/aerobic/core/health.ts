@@ -51,4 +51,4 @@ export function readiness(r: Readiness, c: ReadinessContext, key: boolean): Read
   return reasons.length ? { level: 'light', reasons } : { level: 'go', reasons: ['fine'] };
 }
 
-export const hardestOn = (logs: AerobicLog[], day: string) => Math.max(0, ...logs.filter((l) => l.day === day).map((l) => l.rpe));
+export const hardestOn = (logs: Pick<AerobicLog, 'day' | 'rpe'>[], day: string) => Math.max(0, ...logs.filter((l) => l.day === day).map((l) => l.rpe));
