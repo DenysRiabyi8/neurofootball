@@ -1,5 +1,5 @@
-import { ChevronLeft, Minus, Plus, X } from 'lucide-react';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef } from 'react';
+import { ChevronLeft, Minus, Plus, Trash2, X } from 'lucide-react';
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/hooks/useData';
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
@@ -117,6 +117,17 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </>
       )}
     </dialog>
+  );
+}
+
+/** Deleting always looks the same: a red button and a question before anything is lost. */
+export function Remove({ label, title, text, onConfirm }: { label: string; title: string; text: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button variant="quiet" className="text-red-ink!" onClick={() => setAsking(true)}><Trash2 size={20} aria-hidden />{label}</Button>
+      <Confirm open={asking} onClose={() => setAsking(false)} title={title} text={text} confirm={label} danger onConfirm={() => { setAsking(false); onConfirm(); }} />
+    </>
   );
 }
 

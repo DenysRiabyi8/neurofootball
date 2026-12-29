@@ -4,12 +4,12 @@ import { shiftDay } from '@/aerobic/core/days';
 import { Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, cx, IconButton, Section } from '@/design-system/ui';
+import { Button, cx, IconButton, Remove, Section } from '@/design-system/ui';
 import { dayKey } from '@/utils/date';
 import { barMax, EARLY, evening, type Plan } from '../core/engine';
 import { type DayInfo, dayInfo } from '../core/explain';
 import type { PlannedDay, System } from '../core/types';
-import { startCycle } from '../service';
+import { deleteWholePlan, startCycle } from '../service';
 import { Hold } from '../ui/parts';
 import { useShow } from '../ui/show';
 import { useNames, useP, useProgression } from '../ui/useProgression';
@@ -44,6 +44,7 @@ export function Dashboard() {
         <section className="mt-5 rounded-[26px] bg-surface p-5">
           <h2 className="text-[21px]">{d.finished}</h2><p className="mt-1.5 mb-4 leading-normal text-muted">{d.finishedText}</p>
           <Button className="w-full" onClick={() => void startCycle(db, settings)}>{d.restart}</Button>
+          <div className="mt-1 grid"><Remove label={p.plan.remove} title={p.plan.removeTitle} text={p.plan.removeText} onConfirm={() => void deleteWholePlan(db)} /></div>
         </section>
       ) : next ? <NextCard s={next} /> : (
         <section className="mt-5 rounded-[26px] bg-surface p-5"><h2 className="text-[21px]">{d.empty}</h2><p className="mt-1.5 leading-normal text-muted">{d.emptyText}</p></section>

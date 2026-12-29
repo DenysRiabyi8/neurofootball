@@ -408,3 +408,34 @@ test('the time of one training can be changed later', async ({ page }) => {
   await btn(page, 'Почати').click();
   await expect(page.getByText(/скорочено, щоб вкластися/)).toBeVisible();
 });
+
+test('a plan that is not needed is deleted by parts or as a whole', async ({ page }) => {
+  await addSquat(page);
+  await create(page);
+  await addRun(page);
+  await create(page);
+  await page.goto('/progression/plan');
+  await btn(page, 'Видалити з плану: Біг').click();
+  await expect(page.getByRole('dialog')).toContainText('Видалити «Біг» з плану?');
+  await btn(page, 'Скасувати').click();
+  await shot(page, 'manage');
+  await btn(page, 'Видалити з плану: Біг').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити з плану' }).click();
+  await expect(btn(page, /Видалити з плану/)).toHaveCount(0);
+  await btn(page, 'Видалити весь план').click();
+  await shot(page, 'delete-ask');
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити весь план' }).click();
+  await expect(page).toHaveURL(/\/progression$/);
+  await expect(page.getByRole('link', { name: /максимум на один раз/ })).toHaveCount(0);
+  await page.reload();
+  await expect(btn(page, 'Почати')).toHaveCount(0);
+  // The next plan starts clean
+  await addSquat(page);
+  await create(page);
+  await page.getByRole('link', { name: /максимум на один раз/ }).click();
+  await shot(page, 'track-remove');
+  await btn(page, 'Видалити з плану').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити з плану' }).click();
+  await expect(page).toHaveURL(/\/progression$/);
+  await expect(btn(page, 'Почати')).toHaveCount(0);
+});

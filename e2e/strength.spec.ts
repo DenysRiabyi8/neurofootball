@@ -220,3 +220,17 @@ test('works in English', async ({ page }) => {
     expect(await page.getByRole('main').innerText(), path).not.toMatch(/[а-яіїєґ]/i);
   }
 });
+
+test('a plan that is not needed is deleted', async ({ page }) => {
+  await setup(page);
+  await page.goto('/strength/plan/new');
+  await btn(page, 'Створити').click();
+  await expect(page).not.toHaveURL(/plan\/new$/);
+  await page.goto('/strength/plan');
+  await btn(page, 'Видалити програму').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити програму', exact: true }).click();
+  await expect(btn(page, 'Видалити програму')).toHaveCount(0);
+  await page.reload();
+  await expect(h1(page)).toBeVisible();
+  await expect(btn(page, 'Видалити програму')).toHaveCount(0);
+});

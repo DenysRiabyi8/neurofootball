@@ -6,7 +6,7 @@ import { exportBackup, importBackup, parseBackup, resetStatistics } from '@/data
 import { NeuroDB } from '@/database/db';
 import { buildPlan, evening, moveDays } from '@/progression/core/engine';
 import type { PlannedDay } from '@/progression/core/types';
-import { addAerobicResult, addTrack, clearManual, deleteLog, deleteTrack, loadRaw, logSession, moveSession, type Report, saveDaily, setManual, startCycle, syncAgenda, toInput } from '@/progression/service';
+import { addAerobicResult, addTrack, clearManual, deleteLog, deleteTrack, deleteWholePlan, loadRaw, logSession, moveSession, type Report, saveDaily, setManual, startCycle, syncAgenda, toInput } from '@/progression/service';
 import { lift, run, settings, START } from './athlete';
 
 const t0 = evening(START) - 7 * 3_600_000;
@@ -93,6 +93,23 @@ describe('saving', () => {
     expect(await db.pgLogs.count()).toBe(1);
     expect(await db.pgChanges.count()).toBe(0);
     expect((await plan()).days.every((d) => d.kind === 'strength')).toBe(true);
+  });
+  it('a deleted plan leaves nothing behind for the next one', async () => {
+    await both();
+    const s = await next('strength');
+    await logSession(db, s, done(s), t0);
+    await moveSession(db, await next('aerobic'), shiftDay(START, 3), t0);
+    await syncAgenda(db, t0);
+    await deleteTrack(db, 'run');
+    expect((await db.pgChanges.toArray()).some((c) => 'kind' in c && c.kind === 'aerobic')).toBe(false);
+    expect((await db.pgAgenda.get('me'))!.days.every((d) => d.kind === 'strength')).toBe(true);
+    await deleteWholePlan(db);
+    expect([await db.pgTracks.count(), await db.pgChanges.count(), await db.pgLogs.count()]).toEqual([0, 0, 1]);
+    // A week later: the days without a plan are not missed ones
+    await addTrack(db, lift({ id: 'later', createdAt: t0 + 7 * day }), settings(), t0 + 7 * day);
+    await syncAgenda(db, t0 + 7 * day);
+    expect(await db.pgChanges.count()).toBe(0);
+    expect((await plan(t0 + 7 * day)).x.settings.start).toBe(shiftDay(START, 7));
   });
   it('a new cycle keeps what was reached', async () => {
     await both();

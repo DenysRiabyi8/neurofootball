@@ -8,11 +8,11 @@ import { toggleMatch } from '@/aerobic/service';
 import { BottomBar, Note } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, Confirm, cx, IconButton, PageHead, Section, Segmented, Sheet, Toggle } from '@/design-system/ui';
+import { Button, cx, IconButton, PageHead, Remove, Section, Segmented, Sheet, Toggle } from '@/design-system/ui';
 import { NotFound } from '@/pages/NotFound';
 import { strengthMoves } from '../core/plan';
 import { strengthEnd } from '../core/stats';
-import { createStrengthPlan, moveStrengthSession, stopStrengthPlan } from '../service';
+import { createStrengthPlan, moveStrengthSession, deleteStrengthPlan } from '../service';
 import { useS, useStrength } from '../ui/useStrength';
 
 const WEEK: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
@@ -63,7 +63,6 @@ export function StrengthPlanPage() {
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(`${today.slice(0, 7)}-01`);
-  const [stopping, setStopping] = useState(false);
   if (!ready) return <NotFound />;
   const week = plan ? Math.floor(daysBetween(plan.start, day) / 7) : -1;
   const notes = plan && week >= 0 && week < plan.weeks ? plan.weekNotes[week]! : null;
@@ -109,9 +108,8 @@ export function StrengthPlanPage() {
       {notes && notes.length > 0 && <Section title={x.week(week + 1, plan!.weeks)}><ul className="list-disc space-y-1.5 pl-5 leading-relaxed marker:text-violet-ink">{notes.map((n) => <li key={n}>{x.weekNotes[n]}</li>)}</ul></Section>}
       <div className="mt-9 flex flex-col gap-3">
         <Button variant={plan ? 'outline' : 'primary'} onClick={() => go('/strength/plan/new')}>{x.newTitle}</Button>
-        {plan && <Button variant="quiet" onClick={() => setStopping(true)}>{x.stop}</Button>}
+        {plan && <Remove label={x.stop} title={x.stopTitle} text={x.stopText} onConfirm={() => void deleteStrengthPlan(db)} />}
       </div>
-      <Confirm open={stopping} onClose={() => setStopping(false)} title={x.stopTitle} text={x.stopText} confirm={x.stop} onConfirm={() => { setStopping(false); void stopStrengthPlan(db); }} />
     </main>
   );
 }

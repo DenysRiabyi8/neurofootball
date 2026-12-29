@@ -2,13 +2,13 @@ import { Check, ChevronLeft, ChevronRight, Goal } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { db } from '@/database/db';
-import { Button, Confirm, cx, IconButton, PageHead, Section, Segmented, Sheet, Stepper, Toggle } from '@/design-system/ui';
+import { Button, cx, IconButton, PageHead, Remove, Section, Segmented, Sheet, Stepper, Toggle } from '@/design-system/ui';
 import { NotFound } from '@/pages/NotFound';
 import { daysBetween, mondayOf, parseDay, shiftDay, weekdayOf } from '../core/days';
 import { isMatch, moveOptions } from '../core/plan';
 import { planEnd } from '../core/stats';
 import type { PlannedSession, Weekday, Weeks } from '../core/types';
-import { createPlan, moveSession, saveOther, stopPlan, toggleMatch } from '../service';
+import { createPlan, moveSession, saveOther, deletePlan, toggleMatch } from '../service';
 import { BottomBar, Effort, Note } from '../ui/parts';
 import { useDoseLabel } from '../ui/SessionInfo';
 import { useA, useAero, useFormat } from '../ui/useAero';
@@ -58,7 +58,6 @@ export function PlanPage() {
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(`${today.slice(0, 7)}-01`);
-  const [stopping, setStopping] = useState(false);
   if (!ready) return <NotFound />;
 
   const week = plan ? Math.floor(daysBetween(plan.start, day) / 7) : -1;
@@ -114,9 +113,8 @@ export function PlanPage() {
       )}
       <div className="mt-9 flex flex-col gap-3">
         <Button variant={plan ? 'outline' : 'primary'} onClick={() => go('/aerobic/plan/new')}>{plan ? x.newTitle : x.create}</Button>
-        {plan && <Button variant="quiet" onClick={() => setStopping(true)}>{x.stop}</Button>}
+        {plan && <Remove label={x.stop} title={x.stopTitle} text={x.stopText} onConfirm={() => void deletePlan(db)} />}
       </div>
-      <Confirm open={stopping} onClose={() => setStopping(false)} title={x.stopTitle} text={x.stopText} confirm={x.stop} onConfirm={() => { setStopping(false); void stopPlan(db); }} />
     </main>
   );
 }

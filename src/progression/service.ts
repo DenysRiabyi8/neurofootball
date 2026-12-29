@@ -51,9 +51,18 @@ export const updateTrack = (db: NeuroDB, track: Track, now = Date.now()) =>
   });
 /** Logs stay in the history of loads: the training did happen. */
 export const deleteTrack = (db: NeuroDB, id: string) =>
-  db.transaction('rw', [db.pgTracks, db.pgChanges], async () => {
+  db.transaction('rw', [db.pgTracks, db.pgChanges, db.pgAgenda], async () => {
     await db.pgTracks.delete(id);
-    await db.pgChanges.filter((c) => 'trackId' in c && c.trackId === id).delete();
+    const kinds = new Set((await db.pgTracks.toArray()).map((t) => t.kind));
+    // Moved and missed days of a system that is no longer planned must not reach the next plan
+    await db.pgChanges.filter((c) => ('trackId' in c && c.trackId === id) || ('kind' in c && !kinds.has(c.kind))).delete();
+    const agenda = await db.pgAgenda.get('me');
+    if (agenda) await db.pgAgenda.put({ ...agenda, days: agenda.days.filter((d) => kinds.has(d.kind)) });
+  });
+/** Everything that was planned. Logs, recovery marks and settings stay. */
+export const deleteWholePlan = (db: NeuroDB) =>
+  db.transaction('rw', [db.pgTracks, db.pgChanges, db.pgAgenda], async () => {
+    await Promise.all([db.pgTracks.clear(), db.pgChanges.clear(), db.pgAgenda.clear()]);
   });
 
 type NewChange = PgChange extends infer C ? (C extends PgChange ? Omit<C, 'id' | 'at' | 'day'> : never) : never;

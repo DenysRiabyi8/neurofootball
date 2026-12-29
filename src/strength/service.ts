@@ -62,7 +62,8 @@ export const createStrengthPlan = (db: NeuroDB, weeks: Weeks, start: string, goa
     await refreshCycle(db, now);
     return plan;
   });
-export const stopStrengthPlan = (db: NeuroDB) => db.strPlans.toCollection().modify({ active: false });
+/** The sessions and tests that were done stay in the history. */
+export const deleteStrengthPlan = (db: NeuroDB) => db.strPlans.clear();
 
 export const moveStrengthSession = (db: NeuroDB, id: string, day: string) =>
   db.transaction('rw', tables(db), async () => {

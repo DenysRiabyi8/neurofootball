@@ -250,3 +250,18 @@ test('works in English', async ({ page }) => {
     expect(await page.getByRole('main').innerText()).not.toMatch(/[а-яіїєґ]/i);
   }
 });
+
+test('a plan that is not needed is deleted', async ({ page }) => {
+  await setup(page);
+  await sixMinutes(page, '1500');
+  await page.goto('/aerobic/plan/new');
+  await btn(page, 'Створити програму').click();
+  await expect(page).not.toHaveURL(/plan\/new$/);
+  await page.goto('/aerobic/plan');
+  await btn(page, 'Видалити програму').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити програму', exact: true }).click();
+  await expect(btn(page, 'Видалити програму')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(btn(page, 'Видалити програму')).toHaveCount(0);
+});

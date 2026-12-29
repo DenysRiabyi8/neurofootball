@@ -93,7 +93,7 @@ export const en: PgText = {
 
   track: {
     now: 'Now', max: 'One-rep maximum', anchor: '40-minute pace', error: (p) => `error about ±${p}%`, tested: 'tested', estimated: 'estimated', chart: 'Forecast and results', expected: 'Forecast', range: 'Possible range', actual: 'Actual', chartNote: 'The forecast describes an average person and does not promise a result. The plan follows the facts.', race: 'Forecast for the distance', edited: (a, b) => `Goal: ${a} → ${b}`, editedRest: 'Plan conditions changed', raceNote: 'For a marathon the formula is usually too optimistic.',
-    history: 'History', historyEmpty: 'Your records and the reasons for changes will appear here.', newResult: 'Enter a new result', edit: 'Change the goal', remove: 'Delete the plan', removeTitle: 'Delete this plan?', removeText: 'Recorded sessions stay in the load history, but the plan cannot be restored.', result: 'New result', missed: 'Missed', manual: 'Own numbers', retest: 'Progress has stopped. Check your current result and enter it.', deleteLog: 'Delete the record', deleteLogTitle: 'Delete this record?', deleteLogText: 'The plan will be updated without it.',
+    history: 'History', historyEmpty: 'Your records and the reasons for changes will appear here.', newResult: 'Enter a new result', edit: 'Change the goal', remove: 'Remove from the plan', removeTitle: (what) => `Remove “${what}” from the plan?`, removeText: 'Coming sessions will be planned again. The goal and its progress cannot be restored.', result: 'New result', missed: 'Missed', manual: 'Own numbers', retest: 'Progress has stopped. Check your current result and enter it.', deleteLog: 'Delete the record', deleteLogTitle: 'Delete this record?', deleteLogText: 'The plan will be updated without it.',
   },
   target: {
     title: 'Your target', verdicts: { done: 'Already reached', real: 'Realistic', bold: 'Ambitious', short: 'Not enough time' }, far: 'A distant target',
@@ -101,6 +101,7 @@ export const en: PgText = {
     need: (n) => `It usually takes about ${n}.`, thin: 'Your speed is enough, but the plan has too few kilometres for this distance, so the forecast is too optimistic. A longer plan or more running a week will help.', longer: 'Choose a longer term or a closer target.', never: 'The forecast does not get there even in three years, so start with a closer target.', note: 'This is an estimate, not a promise. It is updated after every record.',
   },
   plan: {
+    manage: 'No longer need this plan?', remove: 'Delete the whole plan', removeTitle: 'Delete the whole plan?', removeText: 'All exercises, cardio, forecasts and coming sessions will disappear. They cannot be restored. You can create a new plan afterwards.',
     title: (n) => `Plan for ${n}`, show: 'What to show', thisWeek: 'This week', week: (n) => `Week ${n}`, upTo: (kg) => `up to ${kg} kg`, lifts: (n) => plural(n, 'strength session', 'strength sessions'), cardio: (n) => `cardio ${n} min`,
     check: 'result check', barsMinutes: 'Cardio minutes a week', barsKilos: 'Lifted in a week, kg', rest: 'Rest', done: 'Done', match: 'Match', team: 'Team training', other: 'Session from another section',
     note: 'Only the nearest sessions are exact. The rest is a forecast and changes with your records.',

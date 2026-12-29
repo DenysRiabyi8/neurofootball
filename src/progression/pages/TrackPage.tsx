@@ -4,7 +4,7 @@ import { useLocation } from 'wouter';
 import { Facts, Note } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, Confirm, IconButton, PageHead, Section } from '@/design-system/ui';
+import { Button, Confirm, IconButton, PageHead, Remove, Section } from '@/design-system/ui';
 import { NotFound } from '@/pages/NotFound';
 import { barMax, facts, firstForecast } from '../core/engine';
 import { raceNow } from '../core/aerobic';
@@ -32,7 +32,6 @@ export function TrackPage({ id }: { id: string }) {
   const name = useNames();
   const { input, plan } = useProgression();
   const [, go] = useLocation();
-  const [asking, setAsking] = useState(false);
   const [gone, setGone] = useState<PgLog | null>(null);
   const t = input.tracks.find((y) => y.id === id);
   const chart = useMemo(() => (t ? { points: firstForecast(input, t), real: facts(input, t) } : null), [input, t]);
@@ -56,7 +55,7 @@ export function TrackPage({ id }: { id: string }) {
 
   return (
     <main className="screen">
-      <PageHead title={name(t)} onBack={() => go('/progression')} action={<IconButton label={x.remove} onClick={() => setAsking(true)}><Trash2 size={22} /></IconButton>} />
+      <PageHead title={name(t)} onBack={() => go('/progression')} />
       {now !== undefined && est && (
         <div className="mt-5 rounded-[26px] bg-surface p-5">
           <p className="text-muted">{title}</p>
@@ -70,6 +69,7 @@ export function TrackPage({ id }: { id: string }) {
       <div className="mt-4 grid gap-3">
         {canTest && <Button variant={retest || lift?.stopped ? 'primary' : 'outline'} onClick={() => go(`/progression/track/${id}/result`)}>{x.newResult}</Button>}
         <Button variant="quiet" onClick={() => go(`/progression/track/${id}/edit`)}>{x.edit}</Button>
+        <Remove label={x.remove} title={x.removeTitle(name(t))} text={x.removeText} onConfirm={() => void deleteTrack(db, id).then(() => go('/progression', { replace: true }))} />
       </div>
       {race && spread && (
         <Section title={x.race}>
@@ -95,7 +95,6 @@ export function TrackPage({ id }: { id: string }) {
           </ul>
         ) : <p className="leading-relaxed text-muted">{x.historyEmpty}</p>}
       </Section>
-      <Confirm open={asking} onClose={() => setAsking(false)} title={x.removeTitle} text={x.removeText} confirm={x.remove} danger onConfirm={() => { setAsking(false); void deleteTrack(db, id).then(() => go('/progression', { replace: true })); }} />
       <Confirm open={!!gone} onClose={() => setGone(null)} title={x.deleteLogTitle} text={x.deleteLogText} confirm={x.deleteLog} danger onConfirm={() => { void deleteLog(db, gone!.id); setGone(null); }} />
     </main>
   );

@@ -8,9 +8,9 @@ import { BottomBar, Note } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { Days } from '@/strength/ui/parts';
 import { db } from '@/database/db';
-import { Button, Confirm, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
+import { Button, PageHead, Remove, Section, Segmented, Toggle } from '@/design-system/ui';
 import type { CycleWeeks, SessionMinutes } from '../core/types';
-import { createCycle, stopCycle } from '../service';
+import { createCycle, deleteCycle } from '../service';
 import { MINUTES } from '../ui/launch';
 import { MonthCalendar, WEEK } from '../ui/MonthCalendar';
 import { useR, useReactive } from '../ui/useReactive';
@@ -59,7 +59,6 @@ export function PlanPage() {
   const { cycle, calendar, runs, lifts, done, today } = useReactive();
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
-  const [stopping, setStopping] = useState(false);
   const end = cycle && shiftDay(cycle.start, cycle.weeks * 7 - 1);
   const week = cycle ? Math.floor(daysBetween(cycle.start, day) / 7) : -1;
   const notes = cycle && week >= 0 && week < cycle.weeks ? cycle.weekNotes[week]! : null;
@@ -72,9 +71,8 @@ export function PlanPage() {
       {notes && notes.length > 0 && <Section title={x.week(week + 1, cycle!.weeks)}><ul className="list-disc space-y-1.5 pl-5 leading-relaxed marker:text-violet-ink">{notes.map((n) => <li key={n}>{x.weekNotes[n]}</li>)}</ul></Section>}
       <div className="mt-9 flex flex-col gap-3">
         <Button variant={cycle ? 'outline' : 'primary'} onClick={() => go('/reactive/plan/new')}>{x.newTitle}</Button>
-        {cycle && <Button variant="quiet" onClick={() => setStopping(true)}>{x.stop}</Button>}
+        {cycle && <Remove label={x.stop} title={x.stopTitle} text={x.stopText} onConfirm={() => void deleteCycle(db)} />}
       </div>
-      <Confirm open={stopping} onClose={() => setStopping(false)} title={x.stopTitle} text={x.stopText} confirm={x.stop} onConfirm={() => { setStopping(false); void stopCycle(db); }} />
     </main>
   );
 }

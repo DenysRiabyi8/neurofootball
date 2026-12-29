@@ -1,14 +1,17 @@
-import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Route, Users } from 'lucide-react';
+import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Route, Trash2, Users } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { shiftDay } from '@/aerobic/core/days';
 import { Why, WhyList } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
-import { cx, PageHead, Section, Segmented } from '@/design-system/ui';
+import { db } from '@/database/db';
+import { Confirm, cx, IconButton, PageHead, Remove, Section, Segmented } from '@/design-system/ui';
 import { distanceOf } from '../core/aerobic';
 import { dayInfo, storyOf, type WeekSum, weekSums } from '../core/explain';
 import { weekOf } from '../core/schedule';
+import type { Track } from '../core/types';
 import { isDay } from '../core/validate';
+import { deleteTrack, deleteWholePlan } from '../service';
 import { Hold } from '../ui/parts';
 import { useShow } from '../ui/show';
 import { useNames, useP, useProgression } from '../ui/useProgression';
@@ -53,7 +56,35 @@ export function PlanPage() {
           </ol>
         </>
       )}
+      <Manage />
     </main>
+  );
+}
+
+/** A plan that is no longer needed goes away as a whole or one exercise at a time. */
+function Manage() {
+  const p = useP();
+  const x = p.plan;
+  const name = useNames();
+  const { tracks } = useProgression().input;
+  const [, go] = useLocation();
+  const [gone, setGone] = useState<Track | null>(null);
+  if (!tracks.length) return null;
+  return (
+    <Section title={x.manage}>
+      {tracks.length > 1 && (
+        <ul className="mb-3">
+          {tracks.map((t) => (
+            <li key={t.id} className="flex min-h-14 items-center gap-3 border-b border-line leading-snug">
+              <span className="min-w-0 flex-1 font-medium">{name(t)}</span>
+              <IconButton label={`${p.track.remove}: ${name(t)}`} onClick={() => setGone(t)} className="-mr-3 text-muted"><Trash2 size={20} /></IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid"><Remove label={x.remove} title={x.removeTitle} text={x.removeText} onConfirm={() => void deleteWholePlan(db).then(() => go('/progression', { replace: true }))} /></div>
+      <Confirm open={!!gone} onClose={() => setGone(null)} title={gone ? p.track.removeTitle(name(gone)) : ''} text={p.track.removeText} confirm={p.track.remove} danger onConfirm={() => { void deleteTrack(db, gone!.id); setGone(null); }} />
+    </Section>
   );
 }
 

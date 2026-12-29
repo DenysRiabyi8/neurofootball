@@ -139,4 +139,5 @@ export const createCycle = (db: NeuroDB, x: NewCycle, now = Date.now()) =>
     await refreshSolo(db, now);
     return cycle;
   });
-export const stopCycle = (db: NeuroDB) => db.rfiCycles.toCollection().modify({ active: false });
+/** The sessions that were done stay in the history. */
+export const deleteCycle = (db: NeuroDB) => db.rfiCycles.clear();

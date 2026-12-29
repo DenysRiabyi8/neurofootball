@@ -72,9 +72,10 @@ export const createPlan = (db: NeuroDB, weeks: Weeks, start: string, goal: Goal,
     return plan;
   });
 
-export const stopPlan = (db: NeuroDB, now = Date.now()) =>
+/** The runs and tests that were done stay in the history. */
+export const deletePlan = (db: NeuroDB, now = Date.now()) =>
   db.transaction('rw', tables(db), async () => {
-    await db.aeroPlans.toCollection().modify({ active: false });
+    await db.aeroPlans.clear();
     await refreshStrength(db, now);
   });
 

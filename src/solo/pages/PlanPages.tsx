@@ -7,13 +7,13 @@ import { toggleMatch } from '@/aerobic/service';
 import { BottomBar, Note } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, Confirm, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
+import { Button, PageHead, Remove, Section, Segmented, Toggle } from '@/design-system/ui';
 import { MonthCalendar, WEEK } from '@/reactive/ui/MonthCalendar';
 import { useR } from '@/reactive/ui/useReactive';
 import { Days } from '@/strength/ui/parts';
 import { MINUTES } from '../core/programs';
 import type { CycleWeeks, Minutes } from '../core/types';
-import { createCycle, stopCycle } from '../service';
+import { createCycle, deleteCycle } from '../service';
 import { useS, useSolo } from '../ui/useSolo';
 
 export function NewCyclePage() {
@@ -61,7 +61,6 @@ export function PlanPage() {
   const { cycle, calendar, others, done, today } = useSolo();
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
-  const [stopping, setStopping] = useState(false);
   const end = cycle && shiftDay(cycle.start, cycle.weeks * 7 - 1);
   return (
     <main className="screen screen-plain">
@@ -71,9 +70,8 @@ export function PlanPage() {
       <DayPanel key={day} day={day} />
       <div className="mt-9 flex flex-col gap-3">
         <Button variant={cycle ? 'outline' : 'primary'} onClick={() => go('/solo/plan/new')}>{x.newTitle}</Button>
-        {cycle && <Button variant="quiet" onClick={() => setStopping(true)}>{x.stop}</Button>}
+        {cycle && <Remove label={x.stop} title={x.stopTitle} text={x.stopText} onConfirm={() => void deleteCycle(db)} />}
       </div>
-      <Confirm open={stopping} onClose={() => setStopping(false)} title={x.stopTitle} text={x.stopText} confirm={x.stop} onConfirm={() => { setStopping(false); void stopCycle(db); }} />
     </main>
   );
 }

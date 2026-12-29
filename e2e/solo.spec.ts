@@ -313,3 +313,16 @@ test('English has every page in English', async ({ page }) => {
     expect(await page.locator('main').innerText(), path).not.toMatch(/[а-яіїєґ]/i);
   }
 });
+
+test('a plan that is not needed is deleted', async ({ page }) => {
+  await page.goto('/solo/plan/new');
+  await btn(page, 'Скласти цикл').click();
+  await expect(page).not.toHaveURL(/plan\/new$/);
+  await page.goto('/solo/plan');
+  await btn(page, 'Видалити цикл').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити цикл', exact: true }).click();
+  await expect(btn(page, 'Видалити цикл')).toHaveCount(0);
+  await page.reload();
+  await expect(h1(page)).toBeVisible();
+  await expect(btn(page, 'Видалити цикл')).toHaveCount(0);
+});

@@ -16,7 +16,7 @@ import { ANSWERS, BASIS, SOURCES } from '@/solo/core/sources';
 import { hintOf, levelShare, nextTraining, rowsOf, trend, weakScenarios } from '@/solo/core/stats';
 import { LEVELS, type LevelState, MODES, type Problem, PROBLEMS, SCENARIO_IDS, type SimulationFeedback, type SimulationRound, type SoloFootballAssessmentResult } from '@/solo/core/types';
 import { validSoloProfile, validSoloProgram } from '@/solo/core/validate';
-import { applyLevels, createCycle, duplicateSoloProgram, getProfile, saveSettings, saveSimulation, saveSoloProfile, saveSoloProgram, saveSoloTest, setLevel, stopCycle } from '@/solo/service';
+import { applyLevels, createCycle, duplicateSoloProgram, getProfile, saveSettings, saveSimulation, saveSoloProfile, saveSoloProgram, saveSoloTest, setLevel, deleteCycle } from '@/solo/service';
 import { science as scienceEn } from '@/solo/text/science.en';
 import { science as scienceUk } from '@/solo/text/science.uk';
 import { en } from '@/solo/text/en';
@@ -254,7 +254,7 @@ describe('storage', () => {
     const c = await createCycle(db, { weeks: 4, perWeek: 2, minutes: 10, days: [1, 2, 4, 5], start: '2026-11-30' }, t0);
     expect((await createCycle(db, { weeks: 6, perWeek: 2, minutes: 10, days: [1, 2, 4, 5], start: '2026-11-30' }, t0)).id).not.toBe(c.id);
     expect(await db.sfsCycles.filter((x) => x.active).count()).toBe(1);
-    await stopCycle(db);
+    await deleteCycle(db);
     expect(await db.sfsCycles.filter((x) => x.active).count()).toBe(0);
   });
   it('takes the phone settings from Reactive Football until the space is saved', async () => {
