@@ -192,6 +192,7 @@ test('assessment: familiarisation, seven ratings, levels and a comparison with t
 
 test('modes and ready programs start with the chosen settings', async ({ page }) => {
   await page.goto('/solo');
+  await page.getByText('Ще можливості').click();
   await page.getByRole('link', { name: /За позицією/ }).click();
   await page.getByLabel('Позиція').selectOption('winger');
   await btn(page, 'Почати тренування').click();

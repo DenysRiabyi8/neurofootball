@@ -100,7 +100,29 @@ function useSave() {
       setError(p.log.error);
     }
   };
-  return { save, error, clear: () => setError(''), questions: !cleared && <HealthQuestions value={health} onChange={(v) => { setHealth(v); setError(''); }} /> };
+  return { save, error, fail: (x: InputProblem) => setError(p.problems[x]), clear: () => setError(''), questions: !cleared && <HealthQuestions value={health} onChange={(v) => { setHealth(v); setError(''); }} /> };
+}
+/** Creating goes in four short steps. A change of an existing goal stays on one page. */
+const STEPS = 4;
+function useSteps(whole: boolean, problems: (InputProblem | null)[], fail: (p: InputProblem) => void) {
+  const [step, setStep] = useState(0);
+  const last = whole || step === STEPS - 1;
+  const next = () => {
+    const problem = problems[step];
+    if (problem) return fail(problem);
+    setStep(step + 1);
+    scrollTo(0, 0);
+  };
+  return { on: (n: number) => whole || step === n, first: step === 0, last, next, back: () => { setStep(step - 1); scrollTo(0, 0); }, step };
+}
+function StepHead({ step }: { step: number }) {
+  const x = useP().form;
+  return (
+    <>
+      <div className="mt-2 grid grid-cols-4 gap-1.5" role="img" aria-label={x.stepOf(step + 1, STEPS)}>{Array.from({ length: STEPS }, (_, i) => <span key={i} className={`h-1.5 rounded-full ${i <= step ? 'bg-violet' : 'bg-track'}`} />)}</div>
+      <h2 className="mt-5 text-[24px] leading-tight" aria-live="polite">{x.stepTitles[step]}</h2>
+    </>
+  );
 }
 const Footer = ({ error, text, onSave }: { error: string; text: string; onSave: () => void }) => (
   <BottomBar><div className="flex-1">{error && <p role="alert" className="mb-2 text-[15px] leading-snug text-red-ink">{error}</p>}<Button className="w-full" onClick={onSave}>{text}</Button></div></BottomBar>
@@ -115,7 +137,7 @@ export function StrengthForm({ id }: { id?: string }) {
   const { input, raw } = useProgression();
   const old = input.tracks.find((t): t is StrengthTrack => t.id === id && t.kind === 'strength');
   const [, go] = useLocation();
-  const { save, error, clear, questions } = useSave();
+  const { save, error, clear, fail, questions } = useSave();
   const [newId] = useState(uid);
   const [createdAt] = useState(() => Date.now());
   const taken = input.tracks.flatMap((t) => (t.kind === 'strength' && t.id !== id && t.exerciseId ? [t.exerciseId] : []));
@@ -142,11 +164,13 @@ export function StrengthForm({ id }: { id?: string }) {
   const result = { load: number(weight) ?? NaN, reps: number(reps) ?? NaN, rir, sets: number(sets) ?? 3 };
   const tested = number(max);
   const mass = number(body);
-  const problem: InputProblem | null = exercise === 'own' && !name.trim() ? 'required'
-    : days.length < perWeek ? 'days'
+  const noDays: InputProblem | null = days.length < perWeek ? 'days' : null;
+  const badResult: InputProblem | null = exercise === 'own' && !name.trim() ? 'required'
       : old ? null
         : !weight.trim() || !reps.trim() ? 'required'
           : checkStrength({ load: result.load, reps: result.reps, rir, max: tested }, load === 'belt') ?? (!within('sets', result.sets) || !Number.isInteger(result.reps) || (load === 'belt' && mass === null) || (mass !== null && !within('bodyMass', mass)) ? 'range' : null);
+  const problem = badResult ?? noDays;
+  const steps = useSteps(!!old, [badResult, null, noDays], fail);
   const track: StrengthTrack = {
     id: old?.id ?? newId, kind: 'strength', createdAt: old?.createdAt ?? createdAt, exerciseId: exercise === 'own' ? null : exercise, name: exercise === 'own' ? name.trim() : '', region: exercise === 'own' ? region : regionOf(exercise),
     load, level, goal, perWeek, step, result: old?.result ?? result, max: old ? old.max : tested,
@@ -161,9 +185,10 @@ export function StrengthForm({ id }: { id?: string }) {
 
   return (
     <main className="screen pb-40!" onChange={clear}>
-      <PageHead title={old ? p.track.edit : x.strengthTitle} onBack={() => (old ? history.back() : go('/progression'))} />
-      {!old && (
-        <div className="mt-5 space-y-4">
+      <PageHead title={old ? p.track.edit : x.strengthTitle} onBack={() => (old ? history.back() : steps.first ? go('/progression') : steps.back())} />
+      {!old && <StepHead step={steps.step} />}
+      {!old && steps.on(0) && (
+        <div className="mt-5 space-y-5">
           <Select label={x.exercise} value={exercise} onChange={(v) => { setExercise(isExerciseId(v) ? v : 'own'); setWeight(''); }}>
             {free.map((e) => <option key={e} value={e}>{s.exercises[e].name}</option>)}
             <option value="own">{x.ownExercise}</option>
@@ -175,40 +200,48 @@ export function StrengthForm({ id }: { id?: string }) {
               <Select label={x.loadType} value={kind} onChange={(v) => setKind(v as typeof kind)}>{(['bar', 'hand', 'belt'] as const).map((k) => <option key={k} value={k}>{x.loads[k]}</option>)}</Select>
             </>
           )}
+          <p className="leading-relaxed text-muted">{x.resultStrength}</p>
+          <WeightField label={`${x.weight}${load === 'bar' ? '' : ` (${load === 'hand' ? p.session.perHand : p.session.added})`}`} value={weight} step={step} onChange={(v) => { setWeight(v); clear(); }} />
+          {!!known && <Button variant="outline" className="w-full" onClick={() => { setWeight(f.num(Math.round(known))); setReps('1'); setRir(0); }}>{x.take(f.num(Math.round(known)))}</Button>}
+          <WeightField label={x.reps} value={reps} step={1} onChange={(v) => { setReps(v); clear(); }} />
+          {result.reps > 10 && <Note>{x.manyReps}</Note>}
+          <Reserve value={rir} onChange={setRir} />
+          {load === 'belt' && <DecimalField label={x.bodyMass} value={body} onChange={setBody} />}
         </div>
       )}
-      {!old && (
-        <Section title={x.result}>
-          <p className="mb-4 leading-relaxed text-muted">{x.resultStrength}</p>
-          <div className="space-y-5">
-            <WeightField label={`${x.weight}${load === 'bar' ? '' : ` (${load === 'hand' ? p.session.perHand : p.session.added})`}`} value={weight} step={step} onChange={(v) => { setWeight(v); clear(); }} />
-            {!!known && <Button variant="outline" className="w-full" onClick={() => { setWeight(f.num(Math.round(known))); setReps('1'); setRir(0); }}>{x.take(f.num(Math.round(known)))}</Button>}
-            <WeightField label={x.reps} value={reps} step={1} onChange={(v) => { setReps(v); clear(); }} />
-            {result.reps > 10 && <Note>{x.manyReps}</Note>}
-            <Reserve value={rir} onChange={setRir} />
-            {load === 'belt' && <DecimalField label={x.bodyMass} value={body} onChange={setBody} />}
-          </div>
-        </Section>
+      {steps.on(1) && (
+        <>
+          <Section title={x.goal}><Goals value={goal} names={p.strengthGoals} onChange={setGoal} /></Section>
+          <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
+        </>
       )}
-      <Section title={x.goal}><Goals value={goal} names={p.strengthGoals} onChange={setGoal} /></Section>
-      <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
-      <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
-      <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
-      <div className="mt-7 border-t border-line">
-        <Fold title={x.precise}>
-          <p className="mb-4 text-[15px] text-muted">{x.preciseNote}</p>
-          <div className="space-y-4">
-            <Select label={x.step} value={String(step)} onChange={(v) => setStep(Number(v))}>{[0.5, 1, 1.25, 2, 2.5, 5].map((n) => <option key={n} value={n}>{f.num(n)} {p.units.kg}</option>)}</Select>
-            {!old && <NumberField label={x.sets} value={sets} max={2} onChange={setSets} />}
-            {!old && <DecimalField label={x.max} value={max} onChange={setMax} />}
-            {!old && load !== 'belt' && <DecimalField label={x.bodyMass} value={body} onChange={setBody} />}
-          </div>
-        </Fold>
-      </div>
-      {!problem && <Preview track={track} settings={settings} />}
-      {input.settings.youth && <div className="mt-4"><Note>{x.youth}</Note></div>}
-      {questions}
-      <Footer error={error} text={old ? x.saveEdit : x.save} onSave={submit} />
+      {steps.on(2) && (
+        <>
+          <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
+          <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
+        </>
+      )}
+      {steps.on(0) && (
+        <div className="mt-7 border-t border-line">
+          <Fold title={x.precise}>
+            <p className="mb-4 text-[15px] text-muted">{x.preciseNote}</p>
+            <div className="space-y-4">
+              <Select label={x.step} value={String(step)} onChange={(v) => setStep(Number(v))}>{[0.5, 1, 1.25, 2, 2.5, 5].map((n) => <option key={n} value={n}>{f.num(n)} {p.units.kg}</option>)}</Select>
+              {!old && <NumberField label={x.sets} value={sets} max={2} onChange={setSets} />}
+              {!old && <DecimalField label={x.max} value={max} onChange={setMax} />}
+              {!old && load !== 'belt' && <DecimalField label={x.bodyMass} value={body} onChange={setBody} />}
+            </div>
+          </Fold>
+        </div>
+      )}
+      {steps.last && (
+        <>
+          {!problem && <Preview track={track} settings={settings} />}
+          {input.settings.youth && <div className="mt-4"><Note>{x.youth}</Note></div>}
+          {questions}
+        </>
+      )}
+      <Footer error={error} text={old ? x.saveEdit : steps.last ? x.save : x.next} onSave={steps.last ? submit : steps.next} />
     </main>
   );
 }
@@ -240,7 +273,7 @@ export function AerobicForm({ id }: { id?: string }) {
   const old = input.tracks.find((t): t is AerobicTrack => t.id === id && t.kind === 'aerobic');
   const current = input.tracks.find((t) => t.kind === 'aerobic');
   const [, go] = useLocation();
-  const { save, error, clear, questions } = useSave();
+  const { save, error, clear, fail, questions } = useSave();
   const [newId] = useState(uid);
   const [createdAt] = useState(() => Date.now());
   const fitness = currentFitness(raw.aeroTests, raw.calendar.hrMax, user.age ? estimatedHrMax(user.age) : null);
@@ -272,12 +305,14 @@ export function AerobicForm({ id }: { id?: string }) {
   const vo2Now = speed ? number(vo2) : null;
   const distance = goal === 'race' ? number(race) : null;
   const volume = { weekMinutes: number(week) ?? NaN, longest: number(longest) ?? NaN };
-  const problem: InputProblem | null = days.length < perWeek ? 'days'
-    : checkHeart(hr) ?? (goal === 'race' && !(distance && distance >= 800 && distance <= 100_000) ? 'range'
-      : old ? null
+  const noDays: InputProblem | null = days.length < perWeek ? 'days' : null;
+  const badRace: InputProblem | null = goal === 'race' && !(distance && distance >= 800 && distance <= 100_000) ? 'range' : null;
+  const badResult: InputProblem | null = checkHeart(hr) ?? (old ? null
         : parsed.length !== efforts.length ? 'required'
           : !byFeel && !efforts.length && !masNow && !vo2Now ? 'required'
             : checkEfforts(activity, efforts) ?? ((masNow !== null && !within('mas', masNow)) || (vo2Now !== null && !within('vo2max', vo2Now)) ? 'range' : checkVolume(volume.weekMinutes, volume.longest)));
+  const problem = badResult ?? badRace ?? noDays;
+  const steps = useSteps(!!old, [badResult, badRace, noDays], fail);
   const track: AerobicTrack = {
     id: old?.id ?? newId, kind: 'aerobic', createdAt: old?.createdAt ?? createdAt, activity, level, goal, perWeek, raceMetres: distance,
     // The smallest week the plan can work with
@@ -293,40 +328,48 @@ export function AerobicForm({ id }: { id?: string }) {
 
   return (
     <main className="screen pb-40!" onChange={clear}>
-      <PageHead title={old ? p.track.edit : x.aerobicTitle} onBack={() => (old ? history.back() : go('/progression'))} />
-      {!old && current && <div className="mt-4"><Note tone="warn">{x.replace}</Note></div>}
-      {!old && (
+      <PageHead title={old ? p.track.edit : x.aerobicTitle} onBack={() => (old ? history.back() : steps.first ? go('/progression') : steps.back())} />
+      {!old && <StepHead step={steps.step} />}
+      {!old && steps.on(0) && (
+        <div className="mt-5 space-y-5">
+          {current && <Note tone="warn">{x.replace}</Note>}
+          <Select label={x.activity} value={activity} onChange={(v) => { setActivity(v as Activity); setFirst(EMPTY); setSecond(EMPTY); }}>{ACTIVITIES.map((k) => <option key={k} value={k}>{p.activities[k]}</option>)}</Select>
+          {!byFeel && <><p className="leading-relaxed text-muted">{x.resultAerobic}</p><EffortFields activity={activity} value={first} onChange={setFirst} /></>}
+          {efforts.some(farEffort) && efforts.length === 1 && <Note>{x.far}</Note>}
+          {activity !== 'other' && <Choice on={without} onClick={() => setWithout(!without)} className="w-full text-[16px]!">{x.noResult}</Choice>}
+          {byFeel && <p className="text-[15px] leading-relaxed text-muted">{x.noResultNote}</p>}
+          <div className="grid grid-cols-2 items-end gap-3"><NumberField label={x.weekMinutes} value={week} onChange={setWeek} /><NumberField label={x.longest} value={longest} max={3} onChange={setLongest} /></div>
+        </div>
+      )}
+      {steps.on(1) && (
         <>
-          <div className="mt-5"><Select label={x.activity} value={activity} onChange={(v) => { setActivity(v as Activity); setFirst(EMPTY); setSecond(EMPTY); }}>{ACTIVITIES.map((k) => <option key={k} value={k}>{p.activities[k]}</option>)}</Select></div>
-          <Section title={x.result}>
-            {!byFeel && <><p className="mb-4 leading-relaxed text-muted">{x.resultAerobic}</p><EffortFields activity={activity} value={first} onChange={setFirst} /></>}
-            {efforts.some(farEffort) && efforts.length === 1 && <div className="mt-3"><Note>{x.far}</Note></div>}
-            {activity !== 'other' && <div className="mt-4"><Choice on={without} onClick={() => setWithout(!without)} className="w-full text-[16px]!">{x.noResult}</Choice></div>}
-            {byFeel && <p className="mt-2 text-[15px] leading-relaxed text-muted">{x.noResultNote}</p>}
+          <Section title={x.goal}>
+            <Goals value={goal} names={p.aerobicGoals} onChange={setGoal} />
+            {goal === 'race' && <div className="mt-4"><NumberField label={x.race} value={race} max={6} onChange={setRace} /></div>}
           </Section>
-          <div className="mt-6 grid grid-cols-2 items-end gap-3"><NumberField label={x.weekMinutes} value={week} onChange={setWeek} /><NumberField label={x.longest} value={longest} max={3} onChange={setLongest} /></div>
+          <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
         </>
       )}
-      <Section title={x.goal}>
-        <Goals value={goal} names={p.aerobicGoals} onChange={setGoal} />
-        {goal === 'race' && <div className="mt-4"><NumberField label={x.race} value={race} max={6} onChange={setRace} /></div>}
-      </Section>
-      <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
-      <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3, 4, 5, 6] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
-      <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
-      <div className="mt-7 border-t border-line">
-        <Fold title={x.precise}>
-          <p className="mb-4 text-[15px] text-muted">{x.preciseNote}</p>
-          <div className="space-y-4">
-            {!old && !byFeel && <fieldset><legend className="font-semibold">{x.second}</legend><p className="mt-1 mb-3 text-[14px] leading-relaxed text-muted">{x.secondNote}</p><EffortFields activity={activity} value={second} onChange={setSecond} /></fieldset>}
-            {!old && speed && <div className="grid grid-cols-2 items-end gap-3"><DecimalField label={x.mas} value={mas} onChange={setMas} /><DecimalField label={x.vo2} value={vo2} onChange={setVo2} /></div>}
-            <HeartFields value={heart} onChange={setHeart} />
-          </div>
-        </Fold>
-      </div>
-      {!problem && <Preview track={track} settings={settings} />}
-      {questions}
-      <Footer error={error} text={old ? x.saveEdit : x.save} onSave={submit} />
+      {steps.on(2) && (
+        <>
+          <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3, 4, 5, 6] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
+          <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
+        </>
+      )}
+      {steps.on(0) && (
+        <div className="mt-7 border-t border-line">
+          <Fold title={x.precise}>
+            <p className="mb-4 text-[15px] text-muted">{x.preciseNote}</p>
+            <div className="space-y-4">
+              {!old && !byFeel && <fieldset><legend className="font-semibold">{x.second}</legend><p className="mt-1 mb-3 text-[14px] leading-relaxed text-muted">{x.secondNote}</p><EffortFields activity={activity} value={second} onChange={setSecond} /></fieldset>}
+              {!old && speed && <div className="grid grid-cols-2 items-end gap-3"><DecimalField label={x.mas} value={mas} onChange={setMas} /><DecimalField label={x.vo2} value={vo2} onChange={setVo2} /></div>}
+              <HeartFields value={heart} onChange={setHeart} />
+            </div>
+          </Fold>
+        </div>
+      )}
+      {steps.last && <>{!problem && <Preview track={track} settings={settings} />}{questions}</>}
+      <Footer error={error} text={old ? x.saveEdit : steps.last ? x.save : x.next} onSave={steps.last ? submit : steps.next} />
     </main>
   );
 }

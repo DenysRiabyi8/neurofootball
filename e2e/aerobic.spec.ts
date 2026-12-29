@@ -50,8 +50,8 @@ async function report(page: Page, rpe: string, symptom?: string) {
 test('the running module opens from the training page and hides nothing of the old one', async ({ page }) => {
   await page.goto('/training');
   await expect(page.getByRole('main').locator('a[href^="/module/"]')).toHaveCount(4);
-  await page.getByRole('link', { name: /Аеробна потужність/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Аеробна потужність');
+  await page.getByRole('link', { name: /^Біг/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Біг');
   await btn(page, 'Налаштувати').click();
   await expect(page).toHaveURL(/setup/);
 });
@@ -70,7 +70,8 @@ test('setup, test and program: the session shows speed, pace and metres', async 
   await expect(page.getByText('км/год').first()).toBeVisible();
   await expect(page.getByText('хв/км').first()).toBeVisible();
   await expect(page.getByText('Метрів за інтервал')).toBeVisible();
-  await expect(page.getByText('Чому сьогодні саме це')).toBeVisible();
+  for (const q of ['Що дає', 'Чому такі числа']) await expect(page.getByText(q, { exact: true })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/aero-session.png`, fullPage: true });
 });
 
 test('an interval session runs by the clock, is saved and explained', async ({ page }) => {
@@ -243,7 +244,7 @@ test('works in English', async ({ page }) => {
   await page.goto('/profile');
   await page.getByText('English').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Profile');
-  for (const [path, title] of [['', 'Aerobic power'], ['/tests', 'Tests'], ['/protocols', 'Interval library'], ['/science', 'The science'], ['/setup', 'Running settings']]) {
+  for (const [path, title] of [['', 'Running'], ['/tests', 'Tests'], ['/protocols', 'Interval library'], ['/science', 'The science'], ['/setup', 'Running settings']]) {
     await page.goto(`/aerobic${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!);
     expect(await page.getByRole('main').innerText()).not.toMatch(/[а-яіїєґ]/i);

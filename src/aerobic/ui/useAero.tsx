@@ -64,10 +64,11 @@ export function useFormat() {
     const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
     const short = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
     const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+    const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
     const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     return {
       num: (n: number) => num.format(n), speed: (n: number) => one.format(n),
-      day: (d: string) => up(day.format(parseDay(d))), short: (d: string) => short.format(parseDay(d)), month: (d: string) => up(month.format(parseDay(d))),
+      day: (d: string) => up(day.format(parseDay(d))), short: (d: string) => short.format(parseDay(d)), month: (d: string) => up(month.format(parseDay(d))), weekday: (d: string) => up(weekday.format(parseDay(d))),
     };
   }, [lang]);
 }

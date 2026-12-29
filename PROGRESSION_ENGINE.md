@@ -66,6 +66,7 @@
 | Scientific Evidence Registry | `core/evidence.ts` |
 | Input Validation Layer | `core/validate.ts` |
 | History and Feedback Layer | `service.ts`, таблиці `pg*` у `src/database/db.ts` (версія бази 7) |
+| Пояснення тренувань, підсумки тижнів | `core/explain.ts`, `ui/useWhy.ts` |
 | Екрани й тексти двома мовами | `pages/`, `ui/`, `text/` |
 
 `core` не знає про React і базу. Усе зберігається лише на пристрої та входить у резервну копію. Кожен запис містить рішення, причини та версію алгоритму. Модуль читає календар матчів, записи бігу та сили, а змінює в них лише паузу через здоров’я.
@@ -135,6 +136,6 @@
 
 ## Змінені файли
 
-Нове: `src/progression/**`, `tests/progression.test.ts`, `tests/progression-storage.test.ts`, `tests/athlete.ts`, `e2e/progression.spec.ts`, цей документ і наукова основа.
+Нове: `src/progression/**`, `tests/progression.test.ts`, `tests/progression-storage.test.ts`, `tests/progression-explain.test.ts`, `tests/athlete.ts`, `e2e/progression.spec.ts`, цей документ і наукова основа.
 
-Доповнено: `tests/strength.test.ts` (більший ліміт часу для одного довгого тесту); `src/app/App.tsx`, `src/components/SectionCards.tsx`, `src/locales/{uk,en}.ts` (вхід у розділ); `src/strength/pages/Dashboard.tsx`, `src/aerobic/pages/Dashboard.tsx` (посилання); `src/strength/pages/StrengthCharts.tsx` (назви рядів графіка); `src/reactive/ui/useReactive.tsx`, `src/solo/ui/useSolo.tsx` (враховують нові тренування в навантаженні дня); `src/aerobic/core/days.ts` (швидше порівняння дат); `src/database/{db,backup}.ts` (версія 7).
+Доповнено: `tests/strength.test.ts` (більший ліміт часу для одного довгого тесту); `src/app/App.tsx`, `src/locales/{uk,en}.ts` (вхід у розділ); `src/strength/pages/StrengthCharts.tsx` (назви рядів графіка); `src/reactive/ui/useReactive.tsx`, `src/solo/ui/useSolo.tsx` (враховують нові тренування в навантаженні дня); `src/aerobic/core/days.ts` (швидше порівняння дат); `src/database/{db,backup}.ts` (версія 7).

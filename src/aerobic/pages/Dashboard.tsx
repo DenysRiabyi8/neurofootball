@@ -1,6 +1,6 @@
-import { BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Library, Settings2, Timer, TrendingUp } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Library, Settings2, Timer } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { Button, IconButton, PageHead, Section } from '@/design-system/ui';
+import { Button, IconButton, PageHead } from '@/design-system/ui';
 import { useT } from '@/hooks/useData';
 import { doseAfterBreak } from '../core/adapt';
 import { daysBetween } from '../core/days';
@@ -9,7 +9,7 @@ import { prescribe } from '../core/prescribe';
 import { PROTOCOLS } from '../core/protocols';
 import { planEnd } from '../core/stats';
 import type { PlannedSession } from '../core/types';
-import { Note, RowLink } from '../ui/parts';
+import { Facts, Fold, Note, RowLink } from '../ui/parts';
 import { useDoseLabel } from '../ui/SessionInfo';
 import { type AeroData, useA, useAero, useFormat } from '../ui/useAero';
 
@@ -63,30 +63,32 @@ export function Dashboard() {
       )}
 
       {ready && (
-        <Section title={d.fitness}>
-          <dl className="grid grid-cols-3 gap-3">
-            {([['MAS', fitness.mas && f.speed(fitness.mas), a.units.kmh], ['VIFT', fitness.vift && f.speed(fitness.vift), a.units.kmh], [a.units.bpm, fitness.hrMax, fitness.hrEstimated ? d.hrEst : 'HRmax']] as const).map(([label, value, note], i) => (
-              <div key={label} className="flex flex-col-reverse justify-end">
-                <dt className="text-[13px] leading-snug text-muted">{i === 2 ? <>{'HRmax'}{fitness.hrMax && <>, {fitness.hrEstimated ? d.hrEst : a.units.bpm}</>}</> : <>{label}{value && `, ${note}`}</>}</dt>
-                <dd className="text-[26px] leading-tight font-bold tracking-tight tabular-nums">{value || <span className="text-[17px] font-medium text-muted">{d.none}</span>}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-4 space-y-2 empty:hidden">
-            {!speedDay && <Note tone="warn"><b className="block">{d.noSpeed}</b>{d.noSpeedText}</Note>}
-            {age >= TEST_OLD && <Note tone="warn">{d.old(age)}</Note>}
-          </div>
-        </Section>
+        <div className="mt-4 space-y-2 empty:hidden">
+          {!speedDay && <Note tone="warn"><b className="block">{d.noSpeed}</b>{d.noSpeedText}</Note>}
+          {age >= TEST_OLD && <Note tone="warn">{d.old(age)}</Note>}
+        </div>
       )}
 
-      <nav className="mt-7 border-t border-line" aria-label={a.title}>
+      <nav className="mt-6 border-t border-line" aria-label={a.title}>
         {ready && <RowLink href="/aerobic/plan" icon={<CalendarDays size={24} />} title={d.program} note={plan && today >= plan.start && today <= planEnd(plan) ? a.weekOf(Math.floor(daysBetween(plan.start, today) / 7) + 1, plan.weeks) : undefined} />}
         <RowLink href="/aerobic/tests" icon={<Timer size={24} />} title={d.tests} note={tests[0] ? `${a.tests[tests[0].testId].name}, ${f.short(tests[0].day)}` : a.test.never} />
-        <RowLink href="/aerobic/protocols" icon={<Library size={24} />} title={d.library} />
-        <RowLink href="/progression" icon={<TrendingUp size={24} />} title={t.progression} />
         <RowLink href="/aerobic/progress" icon={<ChartNoAxesColumn size={24} />} title={d.progress} />
-        <RowLink href="/aerobic/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>
+      <div className="border-t border-line">
+        {ready && (
+          <Fold title={d.fitness}>
+            <Facts rows={[
+              [d.mas, fitness.mas ? `${f.speed(fitness.mas)} ${a.units.kmh}` : d.none],
+              [d.vift, fitness.vift ? `${f.speed(fitness.vift)} ${a.units.kmh}` : d.none],
+              [d.hrMax, fitness.hrMax ? `${fitness.hrMax} ${a.units.bpm}` : d.none, !!fitness.hrMax && fitness.hrEstimated && d.hrEst],
+            ]} />
+          </Fold>
+        )}
+        <Fold title={t.more}>
+          <RowLink href="/aerobic/protocols" icon={<Library size={24} />} title={d.library} />
+          <RowLink href="/aerobic/science" icon={<BookOpen size={24} />} title={d.science} />
+        </Fold>
+      </div>
     </main>
   );
 }

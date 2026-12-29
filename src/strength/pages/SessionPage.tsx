@@ -4,16 +4,17 @@ import { useLocation } from 'wouter';
 import { daysBetween, shiftDay } from '@/aerobic/core/days';
 import { matchDistance } from '@/aerobic/core/plan';
 import type { Readiness, Scale5 } from '@/aerobic/core/types';
-import { BottomBar, Note, Scale, SymptomPicker } from '@/aerobic/ui/parts';
+import { BottomBar, Note, Scale, SymptomPicker, Why, WhyList } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
 import { Button, PageHead, Section, Sheet } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { NotFound } from '@/pages/NotFound';
 import { sound } from '@/services/sound';
 import { EXERCISES, optionsFor } from '../core/exercises';
 import { liftReadiness, type LiftReadiness } from '../core/health';
 import { nearMatch, phaseOf } from '../core/plan';
-import { rampFor, sessionMinutes } from '../core/program';
+import { MAIN, rampFor, sessionMinutes } from '../core/program';
 import type { Item, Phase, PlannedStrength, Template } from '../core/types';
 import { saveDraft, setChoice } from '../service';
 import { restLabel, useKg, useSetsLabel } from '../ui/parts';
@@ -49,6 +50,7 @@ export function FreeSession() {
 function SessionView({ shape, planned, finished, children }: { shape: Shape; planned?: PlannedStrength; finished?: boolean; children?: React.ReactNode }) {
   const s = useS();
   const x = s.session;
+  const w = useT().training;
   const f = useFormat();
   const { profile, calendar, today } = useStrength();
   const { build, broke } = useBuilder();
@@ -65,7 +67,6 @@ function SessionView({ shape, planned, finished, children }: { shape: Shape; pla
       {children}
       {calendar.hold && <Hold />}
       <div className="mt-4 space-y-2 empty:hidden">
-        {planned?.notes.map((n) => <Note key={n}>{s.plan.notes[n]}.</Note>)}
         {profile.easyNext && <Note tone="warn">{x.easyNext}</Note>}
         {broke && <Note tone="warn">{x.broke}</Note>}
         {shape.noEccentric && items.some((i) => i.slot === 'ham') && <Note>{x.noEccentric}</Note>}
@@ -77,6 +78,15 @@ function SessionView({ shape, planned, finished, children }: { shape: Shape; pla
           {dropped.length > 0 && <Note>{x.dropped(dropped.map((d) => s.slots[d].toLowerCase()).join(', '))}</Note>}
         </div>
       </Section>
+      {planned && (
+        <Section title={w.whyTitle}>
+          <WhyList>
+            <Why kind="gives" title={w.gives}>{x.gives[shape.phase]}</Why>
+            <Why kind="day" title={planned.day === today ? w.whyToday : w.whyDay}>{planned.notes.length ? planned.notes.map((n) => `${s.plan.notes[n]}.`).join(' ') : x.plainDay}</Why>
+            <Why kind="numbers" title={w.whyNumbers}>{items.some((i) => i.main && i.load !== null) ? x.fromMax(Math.round(MAIN[shape.phase].pct * 100)) : x.fromFeel}</Why>
+          </WhyList>
+        </Section>
+      )}
       <SwapSheet item={swap} onClose={() => setSwap(null)} />
       <BottomBar><Button className="w-full" disabled={finished || calendar.hold} onClick={() => { scrollTo(0, 0); setChecking(true); }}>{finished ? x.done : x.see}</Button></BottomBar>
     </main>

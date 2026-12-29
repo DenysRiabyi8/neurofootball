@@ -50,7 +50,7 @@ export function RecoveryPage() {
         <p className="sr-only" role="status">{state === 'saved' && x.saved}</p>
       </Section>
       <Section title={x.ready}>
-        <ReadyList plan={plan} causes />
+        <ReadyList plan={plan} />
         {!!factors.length && <ul className="mt-3 space-y-1 text-[15px] leading-relaxed">{factors.map(([s, k]) => <li key={s}><b>{p.systems[s]}.</b> {x.factor(Math.round((k - 1) * 100))}</li>)}</ul>}
       </Section>
       <Section title={x.load}>

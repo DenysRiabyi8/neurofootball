@@ -1,8 +1,9 @@
 import { BookOpen, CalendarDays, ChartNoAxesColumn, ClipboardCheck, Footprints, Gauge, Infinity as Endless, Layers, MapPin, Play, SlidersHorizontal, SquarePen, Zap } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
-import { Note, RowLink } from '@/aerobic/ui/parts';
+import { Fold, Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { Button, IconButton, PageHead, Ring, Section } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { useR } from '@/reactive/ui/useReactive';
 import { READY } from '../core/programs';
 import { HELPS, hintOf, levelShare, nextTraining } from '../core/stats';
@@ -13,6 +14,7 @@ import { nextInCycle, useS, useSolo, useWhy } from '../ui/useSolo';
 export function Dashboard() {
   const s = useS();
   const d = s.dashboard;
+  const { more } = useT().training;
   const r = useR();
   const f = useFormat();
   const data = useSolo();
@@ -23,7 +25,7 @@ export function Dashboard() {
   return (
     <main className="screen screen-plain">
       <PageHead title={s.title} onBack={() => go('/training')} action={<IconButton label={d.calibration} onClick={() => go('/solo/calibration')}><SlidersHorizontal size={24} /></IconButton>} />
-      <p className="mt-2 leading-relaxed text-muted">{d.intro}</p>
+      {!rows.length && <p className="mt-2 leading-relaxed text-muted">{d.intro}</p>}
       {!ready && <Link href="/solo/calibration" className="mt-4 block"><Note tone="warn">{d.calibrate} <b className="underline">{d.calibration}</b></Note></Link>}
       <NextCard />
 
@@ -50,20 +52,23 @@ export function Dashboard() {
         </ul>
       </Section>
 
-      <Section title={d.modes}>
-        <ul>
-          {([['position', MapPin], ['free', Endless], ['high-pressure', Gauge], ['technical', Footprints], ['activation', Zap]] as const).map(([id, Icon]) => <li key={id} className="border-b border-line last:border-0"><RowLink href={`/solo/mode/${id}`} icon={<Icon size={24} />} title={s.modes[id][0]} note={s.modes[id][1]} /></li>)}
-        </ul>
-      </Section>
-
       <nav className="mt-7 border-t border-line" aria-label={s.title}>
         <RowLink href="/solo/programs" icon={<Layers size={24} />} title={d.programs} />
-        <RowLink href="/solo/builder" icon={<SquarePen size={24} />} title={d.builder} />
         <RowLink href="/solo/plan" icon={<CalendarDays size={24} />} title={d.plan} note={cycle ? (planned ? `${f.short(planned.day)}: ${s.plan.kinds[planned.kind]}` : r.plan.legend.done) : undefined} />
-        <RowLink href="/solo/test" icon={<ClipboardCheck size={24} />} title={d.test} note={tests[0] && f.short(tests[0].day)} />
         <RowLink href="/solo/progress" icon={<ChartNoAxesColumn size={24} />} title={d.progress} />
-        <RowLink href="/solo/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>
+      <div className="border-t border-line">
+        <Fold title={more}>
+          <RowLink href="/solo/test" icon={<ClipboardCheck size={24} />} title={d.test} note={tests[0] && f.short(tests[0].day)} />
+          <RowLink href="/solo/builder" icon={<SquarePen size={24} />} title={d.builder} />
+          <RowLink href="/solo/science" icon={<BookOpen size={24} />} title={d.science} />
+          <Section title={d.modes}>
+            <ul>
+              {([['position', MapPin], ['free', Endless], ['high-pressure', Gauge], ['technical', Footprints], ['activation', Zap]] as const).map(([id, Icon]) => <li key={id} className="border-b border-line last:border-0"><RowLink href={`/solo/mode/${id}`} icon={<Icon size={24} />} title={s.modes[id][0]} note={s.modes[id][1]} /></li>)}
+            </ul>
+          </Section>
+        </Fold>
+      </div>
       {hint && <Section title={d.hint}><p className="leading-relaxed">{d.hintText(s.problems[hint])} <Link href={HELPS[hint]} className="font-semibold text-violet-ink underline">{s.helps[hint]}</Link>. <span className="text-muted">{d.hintNote}</span></p></Section>}
     </main>
   );

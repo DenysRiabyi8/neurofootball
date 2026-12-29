@@ -27,6 +27,7 @@ export function useShow() {
   const load = (t: Pick<StrengthTrack, 'load'>, n: number) => `${t.load === 'belt' ? '+' : ''}${kg(n)} ${p.units.kg}`;
   const work = (w: NonNullable<AerobicDose['work']>) => `${w.reps} × ${w.seconds % 60 === 0 ? `${w.seconds / 60} ${p.units.min}` : mmss(w.seconds * 1000)}`;
   const lift = (t: Pick<StrengthTrack, 'load'>, d: StrengthDose) => `${d.sets} × ${d.reps}, ${load(t, d.load)}`;
+  const sets = (d: StrengthDose) => p.setsOf(d.sets, d.reps);
   const run = (d: AerobicDose) => (d.work ? work(d.work) : `${d.minutes} ${p.units.min}`);
   const distance = (m: number) => (m >= 1000 ? `${f.num(m / 1000)} ${p.units.km}` : `${m} ${p.units.m}`);
   const changed = (d: Decision, t: Track | undefined) => {
@@ -36,5 +37,5 @@ export function useShow() {
     return p.changed[d.what](t?.kind === 'strength' && d.what === 'load' ? kg(d.from) : f.num(d.from), f.num(d.to));
   };
   const warm = (t: StrengthTrack, d: StrengthDose) => ([[0.5, 5], [0.7, 3], [0.85, 2]] as const).map(([k, n]) => [roundLoad(d.load * k, t.step), n] as const).filter(([l], i, all) => l > 0 && l !== all[i - 1]?.[0]).map(([l, n]) => `${kg(l)} × ${n}`).join(', ');
-  return { rate, range, load, work, lift, run, distance, changed, warm, rest: restLabel, kg };
+  return { rate, range, load, work, lift, sets, run, distance, changed, warm, rest: restLabel, kg };
 }

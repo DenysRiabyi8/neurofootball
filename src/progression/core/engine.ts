@@ -27,7 +27,7 @@ export interface World {
   lastDeload: string | null;
 }
 /** A window is known only roughly, so a session a few hours early is not moved. */
-const EARLY = 6 * 3_600_000;
+export const EARLY = 6 * 3_600_000;
 export { barMax };
 const isStrength = (t: Track): t is StrengthTrack => t.kind === 'strength';
 const isAerobic = (t: Track): t is AerobicTrack => t.kind === 'aerobic';

@@ -1,62 +1,118 @@
-import { useState } from 'react';
-import { useLocation, useSearch } from 'wouter';
-import { Note, RowLink } from '@/aerobic/ui/parts';
+import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Users } from 'lucide-react';
+import { type ReactNode, useMemo, useState } from 'react';
+import { Link, useLocation, useSearch } from 'wouter';
+import { shiftDay } from '@/aerobic/core/days';
 import { useFormat } from '@/aerobic/ui/useAero';
-import { PageHead } from '@/design-system/ui';
-import { MonthCalendar } from '@/reactive/ui/MonthCalendar';
-import { Activity, Dumbbell } from 'lucide-react';
-import type { PlannedDay } from '../core/types';
+import { cx, PageHead, Segmented } from '@/design-system/ui';
+import { dayInfo, type WeekSum, weekSums } from '../core/explain';
+import { weekOf } from '../core/schedule';
 import { isDay } from '../core/validate';
 import { Hold } from '../ui/parts';
-import { useShow } from '../ui/show';
-import { useNames, useP, useProgression } from '../ui/useProgression';
+import { useP, useProgression } from '../ui/useProgression';
+import { useWhy } from '../ui/useWhy';
 
+/** The whole cycle on one screen: how the load grows, then the weeks, then the days of one week. */
 export function PlanPage() {
   const p = useP();
+  const x = p.plan;
   const f = useFormat();
   const { input, plan, today, hold } = useProgression();
   const [, go] = useLocation();
   const asked = new URLSearchParams(useSearch()).get('day');
-  const [day, setDay] = useState(asked && isDay(asked) ? asked : today);
-  const past = input.logs.map((l) => ({ id: l.id, day: l.day, kind: 'own' }));
-  const ahead = plan.days.map((d) => ({ id: d.key, day: d.day, kind: d.notes.includes('check') ? 'test' : 'own' }));
-  // One mark a day is enough: a finished session comes first
-  const sessions = [...past, ...ahead].filter((s, i, all) => all.findIndex((y) => y.day === s.day) === i);
-  const { strPlan, aeroPlan } = input.outside;
-  const chosen = plan.days.filter((d) => d.day === day);
-  const done = input.logs.filter((l) => l.day === day);
-  const week = chosen[0] ? plan.weekNotes[chosen[0].week] : undefined;
+  const [open, setOpen] = useState(() => weekOf(input.settings.start, asked && isDay(asked) ? asked : today));
+  const weeks = useMemo(() => weekSums(input, plan), [input, plan]);
+  const [both, lift] = [new Set(input.tracks.map((t) => t.kind)).size > 1, input.tracks[0]?.kind === 'strength'];
+  const [kind, setKind] = useState<'minutes' | 'kilos'>(input.tracks.some((t) => t.kind === 'aerobic') ? 'minutes' : 'kilos');
+  const one = input.tracks.filter((t) => t.kind === 'strength').length === 1;
+  const facts = (w: WeekSum) => [w.lifts > 0 && (one ? x.upTo(f.num(w.top)) : x.lifts(w.lifts)), w.minutes > 0 && x.cardio(f.num(w.minutes))].filter((y) => y !== false);
   return (
     <main className="screen">
-      <PageHead title={p.plan.title} onBack={() => go('/progression')} />
+      <PageHead title={x.title(p.weeks(input.settings.weeks))} onBack={() => go('/progression')} />
       {hold ? <Hold /> : (
         <>
-          <MonthCalendar sessions={sessions} done={new Set(past.map((x) => x.id))} calendar={input.outside.calendar} today={today} day={day} onDay={setDay} busy={(d) => [strPlan, aeroPlan].some((y) => y?.sessions.some((s) => s.day === d))} names={p.plan.legend} />
-          <section className="mt-8" aria-live="polite">
-            <h2 className="mb-1 text-[21px]">{f.day(day)}</h2>
-            {done.map((l) => {
-              const id = l.aerobic?.trackId ?? l.strength[0]?.trackId;
-              return id && input.tracks.some((t) => t.id === id) && <RowLink key={l.id} href={`/progression/track/${id}`} icon={l.kind === 'strength' ? <Dumbbell size={24} /> : <Activity size={24} />} title={l.aerobic ? p.types[l.aerobic.planned.type] : p.kinds.strength} note={`${l.minutes} ${p.units.min}`} />;
-            })}
-            {chosen.map((s) => <DayRow key={s.key} s={s} />)}
-            {!chosen.length && !done.length && <p className="text-muted">{p.plan.none}</p>}
-            {week && <div className="mt-3"><Note tone="warn">{week.map((n) => p.notes[n]).join(' ')}</Note></div>}
-            <p className="mt-4 text-[14px] leading-relaxed text-muted">{p.plan.note}</p>
-          </section>
+          {both && <div className="mt-4"><Segmented label={x.show} value={kind} onChange={setKind} options={[{ value: 'minutes', label: p.kinds.aerobic }, { value: 'kilos', label: p.kinds.strength }]} /></div>}
+          <Bars weeks={weeks} kind={both ? kind : lift ? 'kilos' : 'minutes'} open={open} />
+          <p className="mt-4 text-[15px] leading-relaxed text-muted">{x.note}</p>
+          <ol className="mt-4 border-t border-line">
+            {weeks.map((w) => (
+              <li key={w.week} className="border-b border-line">
+                <button type="button" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? -1 : w.week)} className={cx('flex min-h-17 w-full items-center gap-3 py-2.5 text-left leading-snug', w.past && 'text-muted')}>
+                  <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[17px] font-semibold">{w.week === plan.week ? x.thisWeek : x.week(w.week + 1)}{w.check && <Flag size={16} className="text-violet-ink" aria-label={x.check} />}</span><span className="block text-[14px] text-muted">{f.short(w.start)} – {f.short(shiftDay(w.start, 6))}</span></span>
+                  <span className="text-right text-[15px] tabular-nums">{facts(w).map((y) => <span key={y} className="block">{y}</span>)}</span>
+                  <ChevronDown size={20} aria-hidden className={cx('shrink-0 text-muted transition-transform duration-300', open === w.week && 'rotate-180')} />
+                </button>
+                {open === w.week && <Week start={w.start} notes={plan.weekNotes[w.week]?.map((n) => p.notes[n]).join(' ')} />}
+              </li>
+            ))}
+          </ol>
         </>
       )}
     </main>
   );
 }
-function DayRow({ s }: { s: PlannedDay }) {
+
+function Bars({ weeks, kind, open }: { weeks: WeekSum[]; kind: 'minutes' | 'kilos'; open: number }) {
+  const x = useP().plan;
+  const f = useFormat();
+  const top = Math.max(1, ...weeks.map((w) => w[kind]));
+  const first = weeks.find((w) => !w.past && w[kind])?.[kind] ?? 0;
+  const text = kind === 'minutes' ? x.barsMinutes : x.barsKilos;
+  return (
+    <figure className="mt-5" role="img" aria-label={`${text}: ${f.num(first)} – ${f.num(top)}`}>
+      <div className={cx('flex h-28 items-end', weeks.length > 24 ? 'gap-px' : 'gap-1')}>
+        {weeks.map((w) => (
+          <span key={w.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            {w.check && weeks.length <= 24 && <Flag size={14} className="shrink-0 text-violet-ink" />}
+            <span className={cx('w-full max-w-10 rounded-t-[4px]', w.week === open ? 'bg-violet' : 'bg-violet/30')} style={{ height: `${Math.max(3, (w[kind] / top) * 82)}%` }} />
+          </span>
+        ))}
+      </div>
+      <figcaption className="mt-2 flex flex-wrap justify-between gap-x-4 text-[14px] text-muted"><span>{text}</span>{weeks.some((w) => w.check) && <span className="flex items-center gap-1.5"><Flag size={14} className="text-violet-ink" />{x.check}</span>}</figcaption>
+    </figure>
+  );
+}
+
+function Week({ start, notes }: { start: string; notes: string | undefined }) {
   const p = useP();
-  const show = useShow();
-  const name = useNames();
-  const { input } = useProgression();
-  const track = (id: string) => input.tracks.find((t) => t.id === id);
-  const lifts = s.strength.map(({ trackId, dose }) => {
-    const t = track(trackId);
-    return t?.kind === 'strength' ? `${name(t)}: ${show.lift(t, dose)}` : '';
-  });
-  return <RowLink href={`/progression/session/${s.key}`} icon={s.aerobic ? <Activity size={24} /> : <Dumbbell size={24} />} title={s.aerobic ? `${name(track(s.aerobic.trackId))}: ${p.types[s.aerobic.dose.type].toLowerCase()}` : p.kinds.strength} note={s.aerobic ? show.run(s.aerobic.dose) : lifts.join('; ')} />;
+  const x = p.plan;
+  const f = useFormat();
+  const why = useWhy();
+  const { input, plan, today } = useProgression();
+  return (
+    <div className="pb-4">
+      <ul>
+        {Array.from({ length: 7 }, (_, i) => shiftDay(start, i)).map((day) => {
+          const d = dayInfo(input, plan, day);
+          const rows: ReactNode[] = [
+            ...d.logs.flatMap((l) => {
+              const id = l.aerobic?.trackId ?? l.strength[0]?.trackId;
+              return id && input.tracks.some((t) => t.id === id) ? [<Row key={l.id} href={`/progression/track/${id}`} icon={l.kind === 'strength' ? <Dumbbell size={20} /> : <Activity size={20} />} title={l.aerobic ? p.types[l.aerobic.planned.type] : p.kinds.strength} note={x.done} good />] : [];
+            }),
+            ...d.planned.map((s) => <Row key={s.key} href={`/progression/session/${s.key}`} icon={s.aerobic ? <Activity size={20} /> : <Dumbbell size={20} />} title={why.title(s)} note={why.brief(s)} />),
+            d.match && <Row key="match" icon={<Goal size={20} />} title={x.match} />,
+            d.team && <Row key="team" icon={<Users size={20} />} title={x.team} />,
+            d.other && <Row key="other" icon={<Dumbbell size={20} />} title={x.other} />,
+          ].filter(Boolean);
+          return (
+            <li key={day} aria-current={day === today ? 'date' : undefined} className="flex gap-3">
+              <span className={cx('w-8 shrink-0 pt-3 text-[15px]', day === today ? 'font-bold text-violet-ink' : 'text-muted')}><span aria-hidden>{f.weekday(day)}</span><span className="sr-only">{f.day(day)}</span></span>
+              <div className="min-w-0 flex-1">{rows.length ? rows : <Row icon={<Moon size={20} />} title={d.missed ? p.track.missed : x.rest} quiet />}</div>
+            </li>
+          );
+        })}
+      </ul>
+      {notes && <p className="mt-2 text-[14px] leading-relaxed text-muted">{notes}</p>}
+    </div>
+  );
+}
+function Row({ href, icon, title, note, quiet, good }: { href?: string; icon: ReactNode; title: string; note?: string; quiet?: boolean; good?: boolean }) {
+  const inner = (
+    <>
+      <span className={cx('shrink-0', quiet ? 'text-muted' : 'text-violet-ink')} aria-hidden>{icon}</span>
+      <span className={cx('min-w-0 flex-1', quiet ? 'text-muted' : 'font-medium')}>{title}</span>
+      {note && <span className={cx('max-w-[52%] text-right text-[15px] tabular-nums', good ? 'text-mint-ink' : 'text-muted')}>{note}</span>}
+    </>
+  );
+  const box = 'flex min-h-12 items-center gap-3 py-1.5 leading-snug';
+  return href ? <Link href={href} className={box}>{inner}</Link> : <p className={box}>{inner}</p>;
 }

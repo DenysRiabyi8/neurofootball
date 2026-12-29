@@ -6,7 +6,7 @@ import { useA } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
 import { Button, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
 import { Days, DecimalField } from '@/strength/ui/parts';
-import { CalendarDays } from 'lucide-react';
+import { BookOpen, CalendarDays } from 'lucide-react';
 import { CYCLES, type PgSettings } from '../core/types';
 import { checkHeart, parseNumber, within } from '../core/validate';
 import { saveSettings, startCycle } from '../service';
@@ -47,6 +47,7 @@ export function SettingsPage() {
       <div className="mt-5"><Toggle checked={s.double} onChange={(double) => setS({ ...s, double })} label={x.double} note={x.doubleNote} /><Toggle checked={s.youth} onChange={(youth) => setS({ ...s, youth })} label={x.youth} note={p.form.youth} /></div>
       <Section title={x.heart}><HeartFields value={heart} onChange={setHeart} /><div className="mt-4"><DecimalField label={p.form.bodyMass} value={body} onChange={setBody} /></div></Section>
       <div className="mt-6 border-t border-line"><RowLink href="/aerobic/setup" icon={<CalendarDays size={24} />} title={x.calendar} note={x.calendarNote} /></div>
+      <div><RowLink href="/progression/science" icon={<BookOpen size={24} />} title={p.dashboard.science} /></div>
       {error && <div className="mt-5"><Note tone="bad" role="alert">{error}</Note></div>}
       <Button className="mt-6 w-full" onClick={() => void save()}>{x.save}</Button>
       <Button variant="quiet" className="mt-2 w-full" onClick={() => void save(true)}>{p.dashboard.restart}</Button>

@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Dumbbell, House, UserRound } from 'lucide-react';
+import { CalendarCheck, ChartNoAxesColumn, Dumbbell, House, UserRound } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { type ErrorInfo, Component, type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { Link, Route, Router, Switch, useLocation } from 'wouter';
@@ -42,6 +42,7 @@ const { LazySection: Progression, preload: loadProgression } = lazySection(() =>
 const TABS = [
   { path: '/', key: 'home', icon: House },
   { path: '/training', key: 'training', icon: Dumbbell },
+  { path: '/progression', key: 'plan', icon: CalendarCheck },
   { path: '/progress', key: 'progress', icon: ChartNoAxesColumn },
   { path: '/profile', key: 'profile', icon: UserRound },
 ] as const;
@@ -109,9 +110,9 @@ function Shell() {
 
 function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   const t = useT();
-  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive|solo|progression(\/|$))/.test(path);
+  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive|solo)/.test(path);
   const inProfile = /^\/(profile|actions|install)/.test(path);
-  const current = path === '/' ? 'home' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
+  const current = path === '/' ? 'home' : /^\/progression(\/|$)/.test(path) ? 'plan' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
   return (
     <nav
       aria-label="NeuroFootball"

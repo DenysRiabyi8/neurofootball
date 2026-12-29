@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
+import { Calculator, CalendarDays, ChevronDown, ChevronRight, ExternalLink, Target } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { Link } from 'wouter';
 import { cx } from '@/design-system/ui';
@@ -14,6 +14,19 @@ export function Fold({ title, children, open }: { title: string; children: React
       </summary>
       <div className="pt-1 pb-6">{children}</div>
     </details>
+  );
+}
+
+const WHY = { gives: Target, day: CalendarDays, numbers: Calculator };
+/** Three short answers about one session, the same in every section. */
+export const WhyList = ({ children }: { children: ReactNode }) => <dl className="space-y-4">{children}</dl>;
+export function Why({ kind, title, children }: { kind: keyof typeof WHY; title: string; children: ReactNode }) {
+  const Icon = WHY[kind];
+  return (
+    <div className="flex gap-4">
+      <Icon size={24} className="mt-0.5 shrink-0 text-violet-ink" aria-hidden />
+      <div><dt className="font-semibold">{title}</dt><dd className="mt-0.5 leading-relaxed text-muted">{children}</dd></div>
+    </div>
   );
 }
 

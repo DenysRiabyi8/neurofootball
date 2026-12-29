@@ -1,22 +1,23 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useLocation } from 'wouter';
 import type { Symptom } from '@/aerobic/core/types';
-import { Choice, Effort, Fold, Note, NumberField, Scale, SymptomPicker } from '@/aerobic/ui/parts';
+import { BottomBar, Choice, Fold, NumberField, Scale, SymptomPicker } from '@/aerobic/ui/parts';
 import { db } from '@/database/db';
-import { Button, IconButton, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
+import { Button, cx, IconButton, PageHead, Segmented, Toggle } from '@/design-system/ui';
 import { DecimalField } from '@/strength/ui/parts';
 import { Minus, Plus } from 'lucide-react';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { startDay } from '../core/engine';
-import type { AerobicTrack, Pain, PgLog, PlannedDay, Scale5, SetLog, StrengthTrack } from '../core/types';
+import type { AerobicTrack, Pain, PgLog, PlannedDay, Scale5, SetLog } from '../core/types';
 import { parseNumber, parseTime, within } from '../core/validate';
 import { logSession, type Report } from '../service';
 import { DecisionLine, Hold, TextField } from '../ui/parts';
-import { paceToSpeed, useShow } from '../ui/show';
+import { paceToSpeed } from '../ui/show';
 import { useNames, useP, useProgression } from '../ui/useProgression';
+import { useWhy } from '../ui/useWhy';
 import { Gone, yesterdayOf } from './SessionPage';
 
-interface SetText { load: string; reps: string; rir: number }
+interface SetText { load: string; reps: string }
 interface LiftText { on: boolean; sets: SetText[]; pain: Pain; velocity: string }
 
 export function LogPage({ id }: { id: string }) {
@@ -35,19 +36,24 @@ function Form({ s, onSaved }: { s: PlannedDay; onSaved: (l: PgLog) => void }) {
   const p = useP();
   const x = p.log;
   const f = useFormat();
-  const show = useShow();
+  const why = useWhy();
   const name = useNames();
   const { input, today } = useProgression();
   const track = (id: string) => input.tracks.find((t) => t.id === id)!;
   const run = s.aerobic && (track(s.aerobic.trackId) as AerobicTrack);
   const dose = s.aerobic?.dose;
   const [yesterday, setYesterday] = useState(false);
-  const [lifts, setLifts] = useState<Record<string, LiftText>>(() => Object.fromEntries(s.strength.map(({ trackId, dose: d }) => [trackId, { on: true, pain: 0, velocity: '', sets: Array.from({ length: d.sets }, () => ({ load: f.num(d.load).replace(/\s/g, ''), reps: String(d.reps), rir: Math.min(5, d.rir) })) }])));
+  const [planned] = useState((): Record<string, LiftText> => Object.fromEntries(s.strength.map(({ trackId, dose: d }) => [trackId, { on: true, pain: 0, velocity: '', sets: Array.from({ length: d.sets }, () => ({ load: f.num(d.load).replace(/\s/g, ''), reps: String(d.reps) })) }])));
+  const [lifts, setLifts] = useState(planned);
   const [minutes, setMinutes] = useState(String(dose?.minutes ?? 45));
   const [done, setDone] = useState(dose?.work?.reps ?? 1);
   const [pain, setPain] = useState<Pain>(0);
   const [extra, setExtra] = useState({ metres: '', pace: '', watts: '', hr: '' });
   const [rpe, setRpe] = useState<number>();
+  // Nothing is assumed about the plan's own numbers until the person says it went differently
+  const [changed, setChanged] = useState(false);
+  const [left, setLeft] = useState<Record<string, number>>({});
+  const [bad, setBad] = useState<boolean>();
   const [fatigue, setFatigue] = useState<Scale5>();
   const [symptoms, setSymptoms] = useState<Symptom[]>([]);
   const [error, setError] = useState('');
@@ -59,15 +65,18 @@ function Form({ s, onSaved }: { s: PlannedDay; onSaved: (l: PgLog) => void }) {
     const strength: Report['strength'] = [];
     for (const { trackId } of s.strength) {
       const l = lifts[trackId]!;
-      const sets = l.on ? l.sets.map((y): SetLog => ({ load: parseNumber(y.load) ?? NaN, reps: parseNumber(y.reps) ?? NaN, rir: y.rir })) : [];
+      if (l.on && left[trackId] === undefined) return setError(x.needLeft);
+      const sets = l.on ? l.sets.map((y): SetLog => ({ load: parseNumber(y.load) ?? NaN, reps: parseNumber(y.reps) ?? NaN, rir: left[trackId]! })) : [];
       if (sets.some((y) => !within('load', y.load) || !(Number.isInteger(y.reps) && y.reps >= 0 && y.reps <= 30))) return setError(x.needSets);
       const velocity = parseNumber(l.velocity);
       if (l.velocity.trim() && !within('velocity', velocity)) return setError(p.problems.range);
-      strength.push({ trackId, sets, pain: l.pain, ...(velocity && { velocity }) });
+      strength.push({ trackId, sets, pain: bad ? l.pain : 0, ...(velocity && { velocity }) });
     }
     const time = Number(minutes);
     if (!within('minutes', time)) return setError(x.needMinutes);
     if (rpe === undefined) return setError(x.need);
+    if (bad === undefined) return setError(x.needBad);
+    if (bad && !symptoms.length && !pain && !s.strength.some(({ trackId }) => lifts[trackId]!.pain)) return setError(x.needWhat);
     const metres = parseNumber(extra.metres);
     const watts = parseNumber(extra.watts);
     const hr = parseNumber(extra.hr);
@@ -77,9 +86,9 @@ function Form({ s, onSaved }: { s: PlannedDay; onSaved: (l: PgLog) => void }) {
     setBusy(true);
     try {
       onSaved(await logSession(db, s, {
-        yesterday, rpe, minutes: time, fatigue: fatigue ?? null, symptoms, strength,
+        yesterday, rpe, minutes: time, fatigue: fatigue ?? null, symptoms: bad ? symptoms : [], strength,
         // Without intervals the share of planned minutes counts
-        aerobic: dose ? { minutes: time, pain, done: dose.work ? done / dose.work.reps : Math.min(1, time / dose.minutes), ...(metres && { metres }), ...(watts && { watts }), ...(workSpeed && { workSpeed }), ...(hr && { hrAvg: hr }) } : null,
+        aerobic: dose ? { minutes: time, pain: bad ? pain : 0, done: dose.work ? done / dose.work.reps : Math.min(1, time / dose.minutes), ...(metres && { metres }), ...(watts && { watts }), ...(workSpeed && { workSpeed }), ...(hr && { hrAvg: hr }) } : null,
       }));
       scrollTo(0, 0);
     } catch {
@@ -88,56 +97,81 @@ function Form({ s, onSaved }: { s: PlannedDay; onSaved: (l: PgLog) => void }) {
     }
   };
   const set = (id: string, patch: Partial<LiftText>) => setLifts({ ...lifts, [id]: { ...lifts[id]!, ...patch } });
+  /** Back to the numbers of the plan. */
+  const asPlanned = () => {
+    setChanged(false);
+    setLifts(planned);
+    setMinutes(String(dose?.minutes ?? 45));
+    setDone(dose?.work?.reps ?? 1);
+  };
+  const many = s.strength.length > 1;
+  const target = dose && FEEL.flatMap((v, i) => (v >= dose.rpe[0] && v <= dose.rpe[1] ? [x.feel[i]!.toLowerCase()] : []));
 
   return (
-    <main className="screen">
+    <main className="screen pb-36!" onClick={() => error && setError('')}>
       <PageHead title={x.title} onBack={() => history.back()} />
+      <p className="mt-1 leading-relaxed text-muted">{why.title(s)}: {why.brief(s)}</p>
       {canBackdate && <div className="mt-4"><Segmented label={x.when} value={yesterday ? 1 : 0} onChange={(v) => setYesterday(v === 1)} options={[{ value: 0, label: x.today }, { value: 1, label: x.yesterday }]} /></div>}
-      {s.strength.map(({ trackId, dose: d }) => {
+      <div role="radiogroup" aria-label={x.title} className="mt-5 grid gap-2">
+        <Choice on={!changed} onClick={asPlanned}>{x.asPlanned}</Choice>
+        <Choice on={changed} onClick={() => setChanged(true)}>{x.different}</Choice>
+      </div>
+
+      {changed && s.strength.map(({ trackId }) => {
         const l = lifts[trackId]!;
-        const t = track(trackId) as StrengthTrack;
         return (
-          <Section key={trackId} title={name(t)}>
-            <p className="-mt-1 mb-3 text-[15px] text-muted">{x.planned}: {show.lift(t, d)}</p>
+          <section key={trackId} className="mt-6">
+            <h2 className="mb-2 text-[19px]">{many ? name(track(trackId)) : x.whatDone}</h2>
             {l.on && (
               <>
-                <div className="mb-1 grid grid-cols-[28px_1fr_1fr_1fr] gap-2 text-[14px] text-muted" aria-hidden><span /><span>{p.units.kg}</span><span>{p.form.reps}</span><span>{x.rir}</span></div>
+                <div className="mb-1 grid grid-cols-[28px_1fr_1fr] gap-2 text-[14px] text-muted" aria-hidden><span /><span>{p.units.kg}</span><span>{p.form.reps}</span></div>
                 {l.sets.map((y, i) => {
                   const change = (patch: Partial<SetText>) => set(trackId, { sets: l.sets.map((z, j) => (j === i ? { ...z, ...patch } : z)) });
                   return (
-                    <div key={i} role="group" aria-label={x.set(i + 1)} className="mb-2 grid grid-cols-[28px_1fr_1fr_1fr] items-center gap-2">
+                    <div key={i} role="group" aria-label={x.set(i + 1)} className="mb-2 grid grid-cols-[28px_1fr_1fr] items-center gap-2">
                       <span className="text-muted tabular-nums" aria-hidden>{i + 1}</span>
                       <DecimalField hideLabel label={p.form.weight} value={y.load} onChange={(load) => change({ load })} />
                       <DecimalField hideLabel label={p.form.reps} value={y.reps} max={2} onChange={(reps) => change({ reps })} />
-                      <select aria-label={x.rir} value={y.rir} onChange={(e) => change({ rir: Number(e.target.value) })} className="min-h-13 w-full rounded-control bg-surface px-3 text-[18px] font-semibold">{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? '5+' : n}</option>)}</select>
                     </div>
                   );
                 })}
-                <p className="text-[14px] text-muted">{x.rir}: {x.rirHint.toLowerCase()}</p>
                 <div className="mt-2 flex gap-2">
                   <IconButton label={x.removeSet} disabled={l.sets.length < 2} onClick={() => set(trackId, { sets: l.sets.slice(0, -1) })} className="bg-surface"><Minus size={20} /></IconButton>
                   <IconButton label={x.addSet} disabled={l.sets.length > 11} onClick={() => set(trackId, { sets: [...l.sets, { ...l.sets.at(-1)! }] })} className="bg-surface"><Plus size={20} /></IconButton>
                 </div>
-                <div className="mt-4"><PainPicker value={l.pain} onChange={(v) => set(trackId, { pain: v })} /></div>
               </>
             )}
-            <Toggle checked={!l.on} onChange={(off) => set(trackId, { on: !off })} label={x.skip} />
-          </Section>
+            {many && <Toggle checked={!l.on} onChange={(off) => set(trackId, { on: !off })} label={x.skip} />}
+          </section>
         );
       })}
-      {dose && run && (
-        <Section title={p.types[dose.type]}>
-          <p className="-mt-1 mb-4 text-[15px] text-muted">{x.planned}: {show.run(dose)}</p>
-          {dose.work && <fieldset className="mb-5"><legend className="mb-2 font-semibold">{x.done}</legend><div role="radiogroup" aria-label={x.done} className="grid grid-cols-6 gap-2">{Array.from({ length: dose.work.reps + 1 }, (_, n) => <Choice key={n} on={n === done} onClick={() => setDone(n)}>{n}</Choice>)}</div></fieldset>}
-          <PainPicker value={pain} onChange={setPain} />
-        </Section>
+      {changed && (
+        <div className="mt-6 space-y-6">
+          {dose?.work && <fieldset><legend className="mb-2 font-semibold">{x.done}</legend><div role="radiogroup" aria-label={x.done} className="grid grid-cols-6 gap-2">{Array.from({ length: dose.work.reps + 1 }, (_, n) => <Choice key={n} on={n === done} onClick={() => setDone(n)}>{n}</Choice>)}</div></fieldset>}
+          <NumberField label={x.minutes} value={minutes} max={3} onChange={setMinutes} />
+        </div>
       )}
-      <section className="mt-8">
-        <Effort label={x.rpe} note={x.rpeNote} value={rpe} onChange={setRpe} />
-        <div className="mt-6"><NumberField label={x.minutes} value={minutes} max={3} onChange={setMinutes} /></div>
-      </section>
-      <section className="mt-8"><SymptomPicker label={x.symptoms} value={symptoms} onChange={setSymptoms} /></section>
-      <div className="mt-6 border-t border-line">
+
+      {s.strength.filter(({ trackId }) => lifts[trackId]!.on).map(({ trackId }) => (
+        <Ask key={trackId} title={many ? `${name(track(trackId))}: ${x.left.toLowerCase()}` : x.left} note={x.leftNote} className="grid-cols-5">
+          {[0, 1, 2, 3, 4].map((n) => <Choice key={n} on={left[trackId] === n} onClick={() => setLeft({ ...left, [trackId]: n })} label={n === 4 ? '4+' : String(n)}>{n === 4 ? '4+' : n}</Choice>)}
+        </Ask>
+      ))}
+      <Ask title={x.rpe} note={target && x.shouldBe(target)} className="grid-cols-2">
+        {FEEL.map((v, i) => <Choice key={v} on={rpe === v} onClick={() => setRpe(v)}>{x.feel[i]}</Choice>)}
+      </Ask>
+      <Ask title={x.bad} note={x.painNote} className="grid-cols-2">
+        <Choice on={bad === false} onClick={() => setBad(false)}>{x.no}</Choice>
+        <Choice on={bad === true} onClick={() => setBad(true)}>{x.yes}</Choice>
+      </Ask>
+      {bad && (
+        <div className="mt-6 space-y-6">
+          {s.strength.map(({ trackId }) => <PainPicker key={trackId} name={many ? name(track(trackId)) : undefined} value={lifts[trackId]!.pain} onChange={(v) => set(trackId, { pain: v })} />)}
+          {run && <PainPicker value={pain} onChange={setPain} />}
+          <SymptomPicker label={x.symptoms} value={symptoms} onChange={setSymptoms} />
+        </div>
+      )}
+      <div className="mt-7 border-t border-line">
         <Fold title={x.more}>
           <div className="space-y-5">
             <Scale text={x.fatigue} value={fatigue} onChange={setFatigue} />
@@ -153,18 +187,24 @@ function Form({ s, onSaved }: { s: PlannedDay; onSaved: (l: PgLog) => void }) {
           </div>
         </Fold>
       </div>
-      {error && <div className="mt-5"><Note tone="bad" role="alert">{error}</Note></div>}
-      <Button className="mt-5 w-full" disabled={busy} onClick={() => void save()}>{x.save}</Button>
+      <BottomBar><div className="flex-1">{error && <p role="alert" className="mb-2 text-[15px] leading-snug text-red-ink">{error}</p>}<Button className="w-full" disabled={busy} onClick={() => void save()}>{x.save}</Button></div></BottomBar>
     </main>
   );
 }
-function PainPicker({ value, onChange }: { value: Pain; onChange: (p: Pain) => void }) {
+const FEEL = [2, 3, 5, 7, 9, 10];
+const Ask = ({ title, note, className, children }: { title: string; note?: string; className: string; children: ReactNode }) => (
+  <fieldset className="mt-8">
+    <legend className="text-[19px] leading-snug font-semibold tracking-tight">{title}</legend>
+    {note && <p className="mt-1 text-[14px] leading-snug text-muted">{note}</p>}
+    <div role="radiogroup" aria-label={title} className={cx('mt-3 grid gap-2', className)}>{children}</div>
+  </fieldset>
+);
+function PainPicker({ name, value, onChange }: { name?: string; value: Pain; onChange: (p: Pain) => void }) {
   const p = useP();
   return (
     <fieldset>
-      <legend className="font-semibold">{p.log.pain}</legend>
-      <p className="mt-0.5 mb-2 text-[14px] text-muted">{p.log.painNote}</p>
-      <div role="radiogroup" aria-label={p.log.pain} className="grid grid-cols-3 gap-2">{([0, 1, 2] as const).map((v) => <Choice key={v} on={v === value} onClick={() => onChange(v)} className="px-1! text-[14px]! leading-tight">{p.pains[v]}</Choice>)}</div>
+      <legend className="font-semibold">{name ? `${p.log.pain}: ${name.toLowerCase()}` : p.log.pain}</legend>
+      <div role="radiogroup" aria-label={p.log.pain} className="mt-2 grid grid-cols-3 gap-2">{([0, 1, 2] as const).map((v) => <Choice key={v} on={v === value} onClick={() => onChange(v)} className="px-1! text-[14px]! leading-tight">{p.pains[v]}</Choice>)}</div>
     </fieldset>
   );
 }

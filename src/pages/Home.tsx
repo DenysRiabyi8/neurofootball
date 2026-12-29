@@ -1,12 +1,9 @@
-import { ChevronRight, CircleCheck, Flame, Play, Target } from 'lucide-react';
+import { ChevronRight, CircleCheck, Flame, Lightbulb, Play, Target } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { personalBests, recommendedExercise } from '@/analytics/stats';
-import { ModuleIcon } from '@/components/ModuleIcon';
+import { recommendedExercise } from '@/analytics/stats';
 import { Network } from '@/components/Network';
-import { SectionCards } from '@/components/SectionCards';
 import { ResultRow } from '@/components/ResultRow';
-import { EXERCISES, MODULES } from '@/config/exercises';
 import { dailyProgram, programSeconds } from '@/config/programs';
 import { Button, Section, Sheet } from '@/design-system/ui';
 import { challengeFor } from '@/gamification/challenge';
@@ -23,7 +20,6 @@ export function Home() {
   const today = dayKey();
   const level = playerLevel(totalXp([...results, ...reactive, ...solo], challenges));
   const streak = useMemo(() => currentStreak([...results.map((r) => r.finishedAt), ...reactive.map((s) => s.at), ...solo.map((s) => s.at)]), [results, reactive, solo]);
-  const bests = useMemo(() => personalBests(results).slice(0, 3), [results]);
   const daily = dailyProgram(prefs.sessionMinutes);
   const challenge = challenges.find((c) => c.date === today) ?? challengeFor(today);
   const next = recommendedExercise(results);
@@ -58,28 +54,18 @@ export function Home() {
             </p>
             <Button className="w-full" onClick={() => { sound.unlock(); go(`/program-run/${daily.id}`); }}><Play size={20} strokeWidth={2.4} />{t.home.startTraining}</Button>
           </section>
-          <nav className="mt-5 grid grid-cols-4 gap-2" aria-label={t.nav.training}>
-            {MODULES.map((m) => (
-              <Link key={m.id} href={`/module/${m.id}`} className="flex flex-col items-center gap-2 rounded-2xl py-1 text-center text-[13px] leading-tight text-muted transition-transform active:scale-95">
-                <ModuleIcon id={m.id} />{t.modules[m.id].short}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-5"><SectionCards /></div>
         </div>
       </div>
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
-        <Section title={t.home.challenge}>
-          <button type="button" onClick={() => go(challenge.exerciseId ? `/exercise/${challenge.exerciseId}` : challenge.kind === 'reactive' || challenge.kind === 'solo' ? `/${challenge.kind}` : '/training')} className="flex w-full items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4 text-left">
+        <Section title={t.home.more}>
+          <button type="button" onClick={() => go(challenge.exerciseId ? `/exercise/${challenge.exerciseId}` : challenge.kind === 'reactive' || challenge.kind === 'solo' ? `/${challenge.kind}` : '/training')} className="flex min-h-18 w-full items-center gap-4 border-b border-line py-3 text-left">
             {challenge.completedAt ? <CircleCheck size={28} className="shrink-0 text-mint-ink" /> : <Target size={28} className="shrink-0 text-violet-ink" />}
-            <span className="flex-1 leading-snug"><span className="block font-semibold">{cText}</span><span className="text-[14px] text-muted">{challenge.completedAt ? t.home.challengeDone : `+${challenge.xp} XP`}</span></span>
+            <span className="flex-1 leading-snug"><span className="block font-semibold">{cText}</span><span className="text-[14px] text-muted">{t.home.challenge}, {challenge.completedAt ? t.home.challengeDone.toLowerCase() : `+${challenge.xp} XP`}</span></span>
             <ChevronRight size={20} className="shrink-0 text-muted" />
           </button>
-        </Section>
-        <Section title={t.home.recommended}>
-          <Link href={`/exercise/${next}`} className="flex items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4">
-            <ModuleIcon id={EXERCISES[next].module} size={44} />
+          <Link href={`/exercise/${next}`} className="flex min-h-18 items-center gap-4 py-3">
+            <Lightbulb size={28} className="shrink-0 text-violet-ink" aria-hidden />
             <span className="flex-1 leading-snug"><span className="block font-semibold">{t.exercises[next].name}</span><span className="text-[14px] text-muted">{results.some((r) => r.exerciseId === next) ? t.home.recommendedOld : t.home.recommendedNew}</span></span>
             <ChevronRight size={20} className="shrink-0 text-muted" />
           </Link>
@@ -87,18 +73,6 @@ export function Home() {
         <Section title={t.home.recent}>
           {results.length ? <ul>{results.slice(0, 3).map((r) => <ResultRow key={r.id} r={r} />)}</ul> : <p className="text-muted">{t.home.recentEmpty}</p>}
         </Section>
-        {bests.length > 0 && (
-          <Section title={t.home.bests}>
-            <ul>
-              {bests.map((b) => (
-                <li key={`${b.exerciseId}${b.level}`} className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-0">
-                  <span><span className="block font-semibold">{t.exercises[b.exerciseId].name}</span><span className="text-[14px] text-muted">{t.common.level} {b.level}</span></span>
-                  <span className="text-right"><b className="text-[18px] tabular-nums">{b.accuracy}%</b>{b.rtMedian !== undefined && <span className="block text-[13px] text-muted tabular-nums">{t.common.ms(b.rtMedian)}</span>}</span>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
       </div>
       <Welcome open={isNew} />
     </main>

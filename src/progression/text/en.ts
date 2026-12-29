@@ -6,10 +6,10 @@ const sets = (n: number) => plural(n, 'set', 'sets');
 const weeks = (n: number) => plural(n, 'week', 'weeks');
 
 export const en: PgText = {
-  title: 'Load progression', deleted: 'Deleted exercise',
+  title: 'My plan', deleted: 'Deleted exercise',
   units: { kg: 'kg', w: 'W', bpm: 'bpm', min: 'min', km: 'km', m: 'm', hours: 'h', ms: 'ms', speed: 'm/s', kmh: 'km/h' },
-  reps, sets, weeks,
-  back: 'Back to progression',
+  reps, sets, weeks, setsOf: (n, r) => `${sets(n)} of ${r}`,
+  back: 'Back to the plan',
   activities: { run: 'Running', bike: 'Cycling', row: 'Rowing', swim: 'Swimming', other: 'Other cardio' },
   pace: { run: '/km', row: '/500 m', swim: '/100 m' },
   levels: { new: 'Beginner', some: 'Some experience', trained: 'Experienced', high: 'Highly trained' },
@@ -20,16 +20,18 @@ export const en: PgText = {
   systems: { legs: 'Legs', upper: 'Upper body', cardio: 'Heart and breathing' },
   variants: { base: 'Main session', heavy: 'Heavy, few reps', medium: 'Medium', volume: 'More reps', fast: 'Fast, explosive reps' },
   types: { easy: 'Easy', long: 'Long easy', tempo: 'Tempo repeats', vo2: 'Long intervals', short: 'Short intervals', check: 'Check result' },
+  runs: { run: ['Easy run', 'Long easy run', 'Running check'], bike: ['Easy ride', 'Long easy ride', 'Cycling check'], row: ['Easy rowing', 'Long easy rowing', 'Rowing check'], swim: ['Easy swim', 'Long easy swim', 'Swimming check'], other: ['Easy cardio', 'Long easy cardio', 'Cardio check'] },
   kinds: { strength: 'Strength', aerobic: 'Cardio' },
   pains: ['None', 'It bothered me a little', 'I had to stop'],
 
   dashboard: {
-    intro: 'Enter your result: a weight with reps, or a distance with time. The app works out every session of the cycle and updates the plan after each record.',
+    introTitle: 'Training calculator', steps: ['Enter your result: a weight or a time over a distance', 'Get a ready plan for several weeks', 'Record your sessions, and the plan adapts'],
+    restToday: 'Rest today', doneToday: 'All done for today', tomorrow: 'Tomorrow', start: 'Start', add: 'Add', addTitle: 'What to add?', allReady: 'Ready for hard work', notReady: (to) => `Hard training is better after ${to}`,
     addStrength: 'Add a strength exercise', addAerobic: 'Add running or other cardio', settings: 'Settings',
-    today: 'Today', next: 'Next', open: 'Details', log: 'Record the result', early: 'Do it today',
-    ready: 'Recovery', readyNow: 'ready', readyFrom: (from, to) => `easy from ${from}, hard after ${to}`, readyHard: (to) => `easy is fine now, hard after ${to}`, readyText: 'This is an approximate time based on the type of load, your marks and your history. No formula knows the exact moment.',
-    week: 'Coming days', tracks: 'My goals', max: (kg) => `estimated maximum ${kg} kg`, anchor: (v) => `threshold ${v}`, noAnchor: 'by time and effort',
-    plan: 'Cycle calendar', planNote: (n, all) => `Week ${n} of ${all}`, recovery: 'How you feel and your load', science: 'Science and formulas', finished: 'Cycle finished', finishedText: 'Start a new cycle. Your history and current weights stay.', restart: 'Start a new cycle',
+    today: 'Today', open: 'View', log: 'Record the result', early: 'Do it today',
+    readyFrom: (from, to) => `easy from ${from}, hard after ${to}`, readyHard: (to) => `easy is fine now, hard after ${to}`, readyText: 'This is an approximate time based on the type of load, your marks and your history. No formula knows the exact moment.',
+    week: 'This week', tracks: 'My goals', max: (kg) => `one-rep maximum ≈ ${kg} kg`, anchor: (v) => `40-minute pace: ${v}`, noAnchor: 'by time and effort',
+    plan: 'Whole plan', planNote: (n, all) => `Week ${n} of ${all}`, recovery: 'Recovery', science: 'Science and formulas', finished: 'Cycle finished', finishedText: 'Start a new cycle. Your history and current weights stay.', restart: 'Start a new cycle',
     empty: 'No sessions in the coming days', emptyText: 'Check your available days in settings or enter a new result for the stopped exercise.',
     flags: 'There are signs of fatigue', stopped: 'Stopped because of pain',
   },
@@ -39,6 +41,7 @@ export const en: PgText = {
   health: 'Health', healthNeed: 'Answer the three health questions',
 
   form: {
+    stepTitles: ['Your result', 'Goal and experience', 'When you train', 'All set'], stepOf: (n, all) => `Step ${n} of ${all}`, next: 'Next',
     strengthTitle: 'Strength exercise', aerobicTitle: 'Cardio', result: 'Your result', resultStrength: 'The last hard set you remember well.', resultAerobic: 'Your best all-out result from the last two months.',
     exercise: 'Exercise', ownExercise: 'My own exercise', name: 'Name', region: 'What it trains', loadType: 'Weight', loads: { bar: 'Barbell or machine', hand: 'In one hand', belt: 'Added to body' },
     weight: 'Weight, kg', reps: 'Reps', rir: 'How many more reps could you do', rirUnknown: 'Not sure', goal: 'Goal', level: 'Experience', perWeek: 'Times a week', days: 'Available days', step: 'Smallest weight step',
@@ -55,10 +58,10 @@ export const en: PgText = {
   },
 
   session: {
-    exact: 'Based on your latest data', forecast: 'A forecast. Exact numbers appear after the sessions before it', load: 'Weight', perHand: 'in one hand', added: 'added', scheme: 'Sets and reps', rir: 'Reserve', rirValue: (n) => `${reps(n)} left`, pct: 'Share of maximum', rest: 'Rest', volume: 'Volume', tempo: 'Tempo', tempoSlow: 'Lower with control, lift firmly', tempoFast: 'Lift as fast as you can',
-    warm: 'Warm-up', whole: 'Whole duration', distance: 'Distance', pace: 'Pace', power: 'Power', byFeel: 'By feel', effort: 'Effort', effortOf: (a, b) => `${a}–${b} of 10`, hr: 'Heart rate', work: 'Intervals', between: 'Between them', betweenText: (t) => `${t} very easy`, warmCool: 'Warm-up and cool-down', minutes: (a, b) => `${a} and ${b} min`,
+    forecast: 'This is a forecast, the numbers get exact after the sessions before it', gives: 'What it gives', whyToday: 'Why today', whyDay: 'Why this day', whyNumbers: 'Why these numbers', details: 'More details', setShort: (n) => `Set ${n}`, restText: (t) => `Rest between sets ${t}`, fast: 'fast', warmShort: (n) => `warm-up ${n} min`, coolShort: (n) => `cool-down ${n} min`, perHand: 'in one hand', added: 'added', scheme: 'Sets and reps', rir: 'Keep strength for', rirValue: (n) => `${n} more`, pct: 'Share of maximum', rest: 'Rest', volume: 'Volume', tempo: 'Tempo', tempoSlow: 'Lower with control, lift firmly', tempoFast: 'Lift as fast as you can',
+    warm: 'Warm-up', whole: 'Whole duration', distance: 'Distance', pace: 'Pace', power: 'Power', byFeel: 'By feel', effort: 'Effort', effortOf: (a, b) => `${a}–${b} of 10`, hr: 'Heart rate', work: 'Intervals', between: 'Between them', betweenText: (t) => `${t} very easy`, minutes: (a, b) => `${a} and ${b} min`,
     checkText: 'After a warm-up go all out for 12 to 30 minutes, or take part in a race. Then enter the distance and time, and the plan will update.', checkStrength: 'The last session of a check week. In the last set do as many clean reps as you can with one left in reserve.',
-    whyTitle: 'Why this', whenTitle: 'What comes next', up: 'More', keep: 'Same', down: 'Less',
+    whyTitle: 'Why this session', whenTitle: 'What comes next', up: 'More', keep: 'Same', down: 'Less',
     strengthUp: (n) => `All sets done with at least ${reps(n)} in reserve two sessions in a row, or at once if you had one more to spare.`, strengthKeep: 'A few reps were missing, the reserve was smaller, or you are tired.', strengthDown: 'Under 80% of the reps done, or missed two sessions in a row.', strengthMaintain: 'The goal is to maintain, so the weight grows only when it became clearly easier.', fastRule: 'The weight follows the estimated maximum because speed matters here.',
     hardUp: (n) => `Everything done at an effort up to ${n} of 10 two sessions in a row. Volume grows first, speed later.`, hardKeep: 'Part of it was missed, or it was harder than planned.', hardDown: 'Under half was done, or it failed two sessions in a row.',
     easyUp: 'Minutes grow with the week when at least 80% of the plan is done and there are no signs of fatigue.', easyKeep: 'The week was not completed.', easyDown: 'An easy session felt hard: the pace will be slower.',
@@ -71,13 +74,13 @@ export const en: PgText = {
   },
 
   log: {
-    title: 'How did it go?', when: 'When', today: 'Today', yesterday: 'Yesterday', set: (n) => `Set ${n}`, setsCount: 'Sets', addSet: 'Add a set', removeSet: 'Remove a set', skip: 'Skip this exercise', planned: 'Planned', rir: 'Reserve', rirHint: 'How many more reps you could do', velocity: 'Fastest rep, m/s', velocityNote: 'Only if you have a speed sensor.',
-    minutes: 'How many minutes it took', done: 'Intervals done', metres: 'Distance, m', workPace: 'Average interval pace', workWatts: 'Average interval power, W', hr: 'Average heart rate', rpe: 'Effort of the whole session', rpeNote: '0 is rest, 10 is maximum.', fatigue: ['Energy after the session', 'none', 'plenty'], pain: 'Pain', painNote: 'Normal muscle tiredness does not count.', symptoms: 'During the session I had', more: 'More data', save: 'Save and update', need: 'Mark the effort of the session', needSets: 'Check the weight and reps', needMinutes: 'Enter a duration from 1 to 600 minutes', error: 'Could not save. Try again.',
+    title: 'How did it go?', asPlanned: 'All as planned', different: 'It was different', whatDone: 'What you did', left: 'How many more reps could you do?', leftNote: 'In the last set. 0 means not a single one.', feel: ['Very easy', 'Easy', 'Moderate', 'Hard', 'Very hard', 'All out'], shouldBe: (list) => `The plan expects ${list.join(' or ')}.`, bad: 'Did anything hurt or feel wrong?', yes: 'Yes', no: 'No', needLeft: 'Mark how many more reps you could do', needBad: 'Answer whether anything hurt', needWhat: 'Mark what hurt or felt wrong', when: 'When', today: 'Today', yesterday: 'Yesterday', set: (n) => `Set ${n}`, setsCount: 'Sets', addSet: 'Add a set', removeSet: 'Remove a set', skip: 'Skip this exercise', velocity: 'Fastest rep, m/s', velocityNote: 'Only if you have a speed sensor.',
+    minutes: 'How many minutes it took', done: 'Intervals done', metres: 'Distance, m', workPace: 'Average interval pace', workWatts: 'Average interval power, W', hr: 'Average heart rate', rpe: 'How hard was it?', fatigue: ['Energy after the session', 'none', 'plenty'], pain: 'Pain', painNote: 'Normal muscle tiredness does not count.', symptoms: 'During the session I had', more: 'More data', save: 'Save', need: 'Mark how hard it was', needSets: 'Check the weight and reps', needMinutes: 'Enter a duration from 1 to 600 minutes', error: 'Could not save. Try again.',
     resultTitle: 'The plan is updated', checkDone: 'Now enter the distance and time',
   },
   actions: { up: 'More', keep: 'Same', down: 'Less', moreVolume: 'One more set', deload: 'Easier week', retest: 'Check your maximum', pause: 'Pause' },
   reasons: {
-    reserve: 'You had more in reserve than planned.', twoClean: 'Two full sessions in a row.', firstClean: 'All done. One more like this and the load grows.', onTarget: 'All as planned.', harder: 'It was harder than planned.', missed: 'A few reps were missing. Try the same once more.', missedTwice: 'Reps were missing two sessions in a row.', missedMany: 'Under 80% of the reps were done.',
+    reserve: 'Last time you had more left than planned.', twoClean: 'Two full sessions in a row.', firstClean: 'All done. One more like this and the load grows.', onTarget: 'All as planned.', harder: 'It was harder than planned.', missed: 'A few reps were missing. Try the same once more.', missedTwice: 'Reps were missing two sessions in a row.', missedMany: 'Under 80% of the reps were done.',
     smallStep: 'The next weight is too big a jump, so reps grow first.', stall: 'The result has not changed for several weeks.', decline: 'The result has been falling for several weeks.', tired: 'There are signs of fatigue, so the load does not grow.', pain: 'There was pain, so the load does not grow.', painStrong: 'Pain stopped the session. This exercise is paused. If the pain stays, see a specialist.',
     symptoms: 'Such symptoms need a doctor. All plans are paused.', maintain: 'The goal is to maintain.', light: 'Easy session done.', easier: 'It was easier than planned.', tooHard: 'The pace was too hard.', incomplete: 'Not everything was done.', volumeFirst: 'Volume grows first, speed stays.', topDose: 'This is the largest dose for your level. From here only the pace grows.', recent: 'The load has already grown this week.', newResult: 'Waiting for a new result.',
     slowBar: 'Reps with this weight are slower than usual.', hrHigh: 'Heart rate was too high for an easy pace.',
@@ -85,13 +88,26 @@ export const en: PgText = {
   changed: { load: (a, b) => `${a} → ${b} kg`, reps: (a, b) => `${a} → ${b} reps`, sets: (a, b) => `${a} → ${b} sets`, level: (up) => (up ? 'More intervals next time' : 'Fewer intervals next time'), speed: (p) => `Pace: ${p}` },
 
   track: {
-    now: 'Now', max: 'Estimated maximum', anchor: 'Threshold', anchorNote: 'You can hold it for about 40 minutes', error: (p) => `error about ±${p}%`, tested: 'tested', estimated: 'estimated', chart: 'Forecast and results', expected: 'Forecast', range: 'Possible range', actual: 'Actual', chartNote: 'The forecast describes an average person and does not promise a result. The plan follows the facts.', race: 'Forecast for the distance', raceNote: 'For a marathon the formula is usually too optimistic.',
+    now: 'Now', max: 'One-rep maximum', anchor: '40-minute pace', error: (p) => `error about ±${p}%`, tested: 'tested', estimated: 'estimated', chart: 'Forecast and results', expected: 'Forecast', range: 'Possible range', actual: 'Actual', chartNote: 'The forecast describes an average person and does not promise a result. The plan follows the facts.', race: 'Forecast for the distance', raceNote: 'For a marathon the formula is usually too optimistic.',
     history: 'History', historyEmpty: 'Your records and the reasons for changes will appear here.', newResult: 'Enter a new result', edit: 'Change the goal', remove: 'Delete the plan', removeTitle: 'Delete this plan?', removeText: 'Recorded sessions stay in the load history, but the plan cannot be restored.', result: 'New result', missed: 'Missed', manual: 'Own numbers', retest: 'Progress has stopped. Check your current result and enter it.', deleteLog: 'Delete the record', deleteLogTitle: 'Delete this record?', deleteLogText: 'The plan will be updated without it.',
   },
-  plan: { title: 'Cycle calendar', of: 'Sessions of the day', none: 'No sessions', legend: { own: 'session', other: 'other sections' }, note: 'Numbers beyond the next session are a forecast and will change as you record.' },
+  plan: {
+    title: (n) => `Plan for ${n}`, show: 'What to show', thisWeek: 'This week', week: (n) => `Week ${n}`, upTo: (kg) => `up to ${kg} kg`, lifts: (n) => plural(n, 'strength session', 'strength sessions'), cardio: (n) => `cardio ${n} min`,
+    check: 'result check', barsMinutes: 'Cardio minutes a week', barsKilos: 'Lifted in a week, kg', rest: 'Rest', done: 'Done', match: 'Match', team: 'Team training', other: 'Session from another section',
+    note: 'Only the nearest sessions are exact. The rest is a forecast and changes with your records.',
+  },
+  why: {
+    strength: { base: 'Makes your muscles stronger and your technique steadier.', heavy: 'Teaches you to lift more.', medium: 'Keeps your strength up without extra fatigue.', volume: 'More reps give your muscles more work to grow.', fast: 'Teaches you to use strength fast, as in a sprint or a jump.', maintain: 'Keeps the strength you already have.' },
+    aerobic: { easy: 'Builds endurance and costs almost no energy.', long: 'Teaches your body to work for a long time.', tempo: 'Teaches you to hold a fast pace longer.', vo2: 'Makes your heart and lungs work almost flat out. That is how endurance grows.', short: 'Teaches you to work fast even when it is already hard.', check: 'Shows whether the plan works and corrects the pace.' },
+    day: { afterRest: 'The day before is rest, so you should have the energy.', afterEasy: 'The day before is only easy cardio, so you should have the energy.', spread: 'The plan places hard days so that they disturb each other as little as possible.', free: 'This is the nearest of your free days.', easyAfter: 'The day before was loaded, so this one is easy.', easyBefore: 'A harder session comes next, so this one is easy.', easyBetween: 'Easy days add endurance and leave energy for the hard ones.' },
+    lift: (max, load, n, rir) => `Your one-rep maximum is about ${max}. With ${load} you should manage ${n} and have about ${rir} more left.`,
+    fast: (max) => `The weight is lighter because speed matters here. Your one-rep maximum is about ${max}.`,
+    pace: { easy: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, long: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, tempo: (v) => `Close to the pace you can hold for about 40 minutes (${v}).`, vo2: (v) => `Faster than the pace you can hold for about 40 minutes (${v}), so the intervals are short.`, short: (v) => `Much faster than the pace you can hold for about 40 minutes (${v}), so the intervals are very short.` },
+    byFeel: (a, b) => `There is no result to count a pace from yet, so keep the effort at ${a}–${b} of 10.`,
+  },
   recovery: {
-    title: 'How you feel and your load', morning: 'Marks for today', morningNote: 'You can fill in a part. Recovery time depends on it.', sleep: ['Sleep', 'bad', 'great'], energy: ['Energy', 'none', 'plenty'], legs: ['Legs', 'very sore', 'fresh'], upper: ['Arms and back', 'very sore', 'fresh'], pulse: 'Morning heart rate', hrv: 'Heart rate variability, rMSSD', save: 'Save', saved: 'Saved', device: 'Sensor data',
-    ready: 'Approximate time', factor: (p) => (p > 0 ? `It takes you about ${p}% longer than usual` : `It takes you about ${-p}% less than usual`), load: 'Load by week', loadNote: 'Minutes multiplied by effort. Strength and cardio are shown separately because they load the body differently.', loadEmpty: 'The chart appears after the first record.', units: 'units',
+    title: 'Recovery', stages: ['Better rest', 'Easy is fine', 'Ready for hard'], morning: 'How do you feel today?', morningNote: 'You can fill in a part. Recovery time depends on it.', sleep: ['Sleep', 'bad', 'great'], energy: ['Energy', 'none', 'plenty'], legs: ['Legs', 'very sore', 'fresh'], upper: ['Arms and back', 'very sore', 'fresh'], pulse: 'Morning heart rate', hrv: 'Heart rate variability, rMSSD', save: 'Save', saved: 'Saved', device: 'Sensor data',
+    ready: 'What your body is ready for', factor: (p) => (p > 0 ? `It takes you about ${p}% longer than usual` : `It takes you about ${-p}% less than usual`), load: 'Load by week', loadNote: 'Minutes multiplied by effort. Strength and cardio are shown separately because they load the body differently.', loadEmpty: 'The chart appears after the first record.', units: 'units',
     causes: { strength: 'after strength', failure: 'after sets to failure', easy: 'after easy cardio', steady: 'after steady work', intervals: 'after intervals', match: 'after a match', team: 'after team training' },
   },
   settings: { title: 'Cycle settings', cycle: 'Cycle length', double: 'Two sessions in one day', doubleNote: 'Only if at least 6 hours can be between them.', priority: 'What matters more', priorities: { strength: 'Strength', both: 'Equal', aerobic: 'Cardio' }, youth: 'I am under 18', heart: 'Heart rate', calendar: 'Matches and team training', calendarNote: 'Shared by all sections', save: 'Save' },

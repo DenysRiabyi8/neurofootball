@@ -59,7 +59,7 @@ export function TrackPage({ id }: { id: string }) {
         <div className="mt-5 rounded-[26px] bg-surface p-5">
           <p className="text-muted">{title}</p>
           <p className="mt-1 text-[44px] leading-none font-bold tracking-tight tabular-nums">{value(now)}</p>
-          <p className="mt-2 text-[15px] text-muted">{x.error(f.num(Math.round(est.error * 128)))}{t.kind === 'aerobic' && `. ${x.anchorNote}`}</p>
+          <p className="mt-2 text-[15px] text-muted">{x.error(f.num(Math.round(est.error * 128)))}</p>
         </div>
       )}
       {(lift?.stopped || run?.stopped) && <div className="mt-4"><Note tone="bad">{p.reasons.painStrong}</Note></div>}

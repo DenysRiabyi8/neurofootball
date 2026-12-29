@@ -5,7 +5,7 @@ import type { StrengthDict } from './uk';
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const en: StrengthDict = {
-  title: 'Strength and power', exercises, tests,
+  title: 'Strength', exercises, tests,
   equipment: { gym: 'Gym with a barbell', dumbbells: 'Dumbbells', body: 'No equipment' }, goals: { strength: 'Strength', power: 'Power', maintain: 'Maintain' },
   phases: { tech: 'Technique', base: 'Base', strength: 'Strength', heavy: 'Heavy strength', power: 'Power', maintain: 'Maintenance' }, templates: { A: 'Squat and press', B: 'Pull and back', C: 'Hips and bounce', F: 'Full body' },
   slots: { squat: 'Squat', hinge: 'Hinge', thrust: 'Hips', push: 'Press', pull: 'Back', single: 'Single leg', ham: 'Hamstrings', add: 'Adductors', calf: 'Calves', trunk: 'Trunk', jumpV: 'Jump up', jumpH: 'Jump forward', reactive: 'Fast rebound', loaded: 'Loaded jump', iso: 'Isometric work' },
@@ -23,6 +23,7 @@ export const en: StrengthDict = {
     technique: 'Learn the barbell with a coach. Beginners start with dumbbells and body weight.',
   },
   session: {
+    gives: { tech: 'Teaches the right movements with a light weight.', base: 'A moderate weight and more reps prepare your muscles for harder work.', strength: 'A heavier weight and fewer reps add strength.', heavy: 'The heaviest weight of the program and few reps teach you to lift more.', power: 'Few reps and more jumps teach you to use strength fast.', maintain: 'Fewer sets with a solid weight, to keep your strength.' }, plainDay: 'There is at least one day between strength sessions, and no match is close.', fromMax: (n) => `The main exercises use about ${n}% of the weight you can lift once.`, fromFeel: 'Your maximum is not known yet, so you choose the weight by feel.',
     free: 'Outside the program', which: 'Which session', warmup: 'Warm-up', warmupSteps: ['5 minutes of easy running, skipping or cycling.', '8 times each: squat, lunge with a turn, bridge, arm circles.', '3 easy jumps with a soft landing.'], ramp: 'Lighter sets before the working weight', items: 'Exercises', about: (min) => `About ${min} min`, dropped: (x) => `Did not fit into your time: ${x}.`, change: 'Change', changeTitle: 'Another exercise', changeNote: 'Your choice is kept for the next sessions.', noChange: 'There is no other exercise for your equipment and experience.',
     rest: 'rest', reserve: (a, b) => `${a}–${b} reps in reserve`, start: 'Start', check: 'How are you today?', checkText: 'Four answers decide between the full and the short version.', see: 'Next', done: 'Already done', hold: 'The program is paused', holdText: 'Your health answers suggest seeing a doctor first.', holdAction: 'Review answers', broke: 'You had a break of more than three weeks, so the weights are a little lighter.', noEccentric: 'A match is close, so Nordic curls are replaced.', feel: 'Where no weight is shown, start light and add until the right number of reps is left in reserve.',
     easyNext: 'Short version after a hard session.',

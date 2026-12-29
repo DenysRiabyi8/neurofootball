@@ -1,9 +1,10 @@
 import { BookOpen, CalendarDays, ChartNoAxesColumn, ChevronRight, ClipboardCheck, Footprints, Layers, SlidersHorizontal, SquarePen } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Note, RowLink } from '@/aerobic/ui/parts';
+import { Fold, Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { Button, IconButton, PageHead, Ring, Section, Segmented } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { READY } from '../core/programs';
 import { levelShare, nextTraining, overallLevel, personalBests } from '../core/stats';
 import { REACTIVE_IDS, type ReactiveMode } from '../core/types';
@@ -23,6 +24,7 @@ export function useMode(first?: ReactiveMode) {
 export function Dashboard() {
   const r = useR();
   const d = r.dashboard;
+  const { more } = useT().training;
   const f = useFormat();
   const data = useReactive();
   const { profile, ready, rows, tests } = data;
@@ -34,7 +36,7 @@ export function Dashboard() {
   return (
     <main className="screen screen-plain">
       <PageHead title={r.title} onBack={() => go('/training')} action={<IconButton label={d.settings} onClick={() => go('/reactive/calibration')}><SlidersHorizontal size={24} /></IconButton>} />
-      <p className="mt-2 leading-relaxed text-muted">{d.intro}</p>
+      {!rows.length && <p className="mt-2 leading-relaxed text-muted">{d.intro}</p>}
       <div className="mt-5"><Segmented label={r.programs.mode} value={mode} options={(['screen', 'ball'] as const).map((v) => ({ value: v, label: r.modes[v] }))} onChange={setMode} /></div>
       {mode === 'ball' && !ready && <Link href="/reactive/calibration" className="mt-3 block"><Note tone="warn">{d.calibrate} <b className="underline">{d.settings}</b></Note></Link>}
       <NextCard mode={mode} />
@@ -59,22 +61,25 @@ export function Dashboard() {
 
       <nav className="mt-7 border-t border-line" aria-label={r.short}>
         <RowLink href="/reactive/programs" icon={<Layers size={24} />} title={d.programs} />
-        <RowLink href="/reactive/builder" icon={<SquarePen size={24} />} title={d.builder} />
         <RowLink href="/reactive/plan" icon={<CalendarDays size={24} />} title={d.plan} note={data.cycle ? <CycleNote /> : undefined} />
-        <RowLink href="/reactive/test" icon={<ClipboardCheck size={24} />} title={d.test} note={last && `${last.part === 'screen' ? r.test.screen : r.test.ball}, ${f.short(last.day)}`} />
         <RowLink href="/reactive/progress" icon={<ChartNoAxesColumn size={24} />} title={d.history} />
-        <RowLink href="/reactive/actions" icon={<Footprints size={24} />} title={d.library} />
-        <RowLink href="/reactive/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>
-
-      {last?.screen && (
-        <Section title={d.last} action={<Link href="/reactive/test/screen" className="inline-flex min-h-12 items-center text-violet-ink" aria-label={r.test.result}><ChevronRight size={22} /></Link>}>
-          <p className="leading-relaxed text-muted">{f.day(last.day)}. {r.blocks.choice[0]}: {Math.round(last.screen.choice.accuracy)}%{last.screen.choice.rtMedian !== null && `, ${last.screen.choice.rtMedian} ${r.ms}`}.</p>
-        </Section>
-      )}
-      <Section title={d.bests}>
-        {bests.length ? <ul>{bests.map((b) => <li key={`${b.exercise}${b.level}`} className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-0"><span className="leading-snug">{r.exercises[b.exercise].name}<span className="block text-[14px] text-muted">{r.level} {b.level}, {f.short(b.day)}</span></span><b className="tabular-nums">{Math.round(b.accuracy)}%</b></li>)}</ul> : <p className="leading-relaxed text-muted">{d.noBests}</p>}
-      </Section>
+      <div className="border-t border-line">
+        <Fold title={more}>
+          <RowLink href="/reactive/test" icon={<ClipboardCheck size={24} />} title={d.test} note={last && `${last.part === 'screen' ? r.test.screen : r.test.ball}, ${f.short(last.day)}`} />
+          <RowLink href="/reactive/builder" icon={<SquarePen size={24} />} title={d.builder} />
+          <RowLink href="/reactive/actions" icon={<Footprints size={24} />} title={d.library} />
+          <RowLink href="/reactive/science" icon={<BookOpen size={24} />} title={d.science} />
+          {last?.screen && (
+            <Section title={d.last} action={<Link href="/reactive/test/screen" className="inline-flex min-h-12 items-center text-violet-ink" aria-label={r.test.result}><ChevronRight size={22} /></Link>}>
+              <p className="leading-relaxed text-muted">{f.day(last.day)}. {r.blocks.choice[0]}: {Math.round(last.screen.choice.accuracy)}%{last.screen.choice.rtMedian !== null && `, ${last.screen.choice.rtMedian} ${r.ms}`}.</p>
+            </Section>
+          )}
+          <Section title={d.bests}>
+            {bests.length ? <ul>{bests.map((b) => <li key={`${b.exercise}${b.level}`} className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-0"><span className="leading-snug">{r.exercises[b.exercise].name}<span className="block text-[14px] text-muted">{r.level} {b.level}, {f.short(b.day)}</span></span><b className="tabular-nums">{Math.round(b.accuracy)}%</b></li>)}</ul> : <p className="leading-relaxed text-muted">{d.noBests}</p>}
+          </Section>
+        </Fold>
+      </div>
     </main>
   );
 }

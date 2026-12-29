@@ -74,7 +74,7 @@ test('a test, a program and a workout: weights come from the test and the change
   test.slow();
   await page.goto('/training');
   await expect(page.getByRole('main').locator('a[href^="/module/"]')).toHaveCount(4);
-  await page.getByRole('link', { name: /Сила і потужність/ }).click();
+  await page.getByRole('link', { name: /^Сила/ }).click();
   await btn(page, 'Налаштувати').click();
   await setup(page);
   await squatTest(page, '90');
@@ -82,6 +82,9 @@ test('a test, a program and a workout: weights come from the test and the change
   await plan(page);
   await btn(page, 'Відкрити').click();
   await expect(page.getByText('3 × 8, 77,5 кг')).toBeVisible();
+  for (const q of ['Що дає', 'Чому такі числа']) await expect(page.getByText(q, { exact: true })).toBeVisible();
+  await expect(page.getByText(/приблизно з 75% ваги/)).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/strength-session.png`, fullPage: true });
   await ready(page);
   await btn(page, 'Почати').click();
   await train(page);

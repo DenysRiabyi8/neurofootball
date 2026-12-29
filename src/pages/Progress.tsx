@@ -1,5 +1,6 @@
 import { Award, Lock } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { Fold } from '@/aerobic/ui/parts';
 import { Link, useLocation } from 'wouter';
 import { abilityScores, daily, inLastDays, personalBests, reachedLevel } from '@/analytics/stats';
 import { ResultRow } from '@/components/ResultRow';
@@ -65,7 +66,7 @@ export function Progress() {
         <p className="mt-4 text-[14px] leading-relaxed text-muted">{p.profileNote}</p>
       </Section>
 
-      <Section title={p.byExercise}>
+      <div className="mt-7 border-t border-line"><Fold title={p.byExercise}>
         <ul>
           {EXERCISE_IDS.map((id) => {
             const { tried, level } = reachedLevel(results, id);
@@ -79,7 +80,7 @@ export function Progress() {
             );
           })}
         </ul>
-      </Section>
+      </Fold></div>
 
       <Section title={p.bests}>
         {bests.length ? (
@@ -102,26 +103,33 @@ export function Progress() {
   );
 }
 
+const NEAREST = 3;
+/** Earned ones and the nearest to earn. The rest waits under one line. */
 function Awards({ awards }: { awards: ReturnType<typeof achievementProgress> }) {
   const t = useT();
   const { achievements } = useData();
   const got = new Set(achievements.map((a) => a.id));
+  const left = awards.filter((a) => !got.has(a.id)).sort((a, b) => b.have / b.need - a.have / a.need);
+  const list = (items: typeof awards) => (
+    <ul className="grid gap-x-8 sm:grid-cols-2">
+      {items.map((a) => {
+        const done = got.has(a.id);
+        const [name, text] = t.achievements[a.id];
+        return (
+          <li key={a.id} className="flex items-center gap-4 border-b border-line py-3">
+            <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', done ? 'bg-amber/18 text-amber-ink' : 'bg-surface text-muted')}>{done ? <Award size={22} /> : <Lock size={18} />}</span>
+            <span className="flex-1 leading-snug"><span className="block font-semibold">{name}</span><span className="text-[14px] text-muted">{text}</span></span>
+            {!done && a.need > 1 && <span className="text-[14px] text-muted tabular-nums">{a.have}/{a.need}</span>}
+            {done && <span className="sr-only">{t.home.challengeDone}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <Section title={t.progress.achievements}>
-      <ul className="grid gap-x-8 sm:grid-cols-2">
-        {awards.map((a) => {
-          const done = got.has(a.id);
-          const [name, text] = t.achievements[a.id];
-          return (
-            <li key={a.id} className="flex items-center gap-4 border-b border-line py-3">
-              <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', done ? 'bg-amber/18 text-amber-ink' : 'bg-surface text-muted')}>{done ? <Award size={22} /> : <Lock size={18} />}</span>
-              <span className="flex-1 leading-snug"><span className="block font-semibold">{name}</span><span className="text-[14px] text-muted">{text}</span></span>
-              {!done && a.need > 1 && <span className="text-[14px] text-muted tabular-nums">{a.have}/{a.need}</span>}
-              {done && <span className="sr-only">{t.home.challengeDone}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      {list([...awards.filter((a) => got.has(a.id)), ...left.slice(0, NEAREST)])}
+      {left.length > NEAREST && <Fold title={t.progress.allAwards(left.length - NEAREST)}>{list(left.slice(NEAREST))}</Fold>}
     </Section>
   );
 }

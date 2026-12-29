@@ -2,6 +2,7 @@ import { Lock, Play } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Button, PageHead, Section, Stepper } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { NotFound } from '@/pages/NotFound';
 import { sound } from '@/services/sound';
 import { matchDistance } from '../core/plan';
@@ -10,7 +11,7 @@ import { hardestOn, readiness, type ReadinessResult } from '../core/health';
 import { prescribe } from '../core/prescribe';
 import { doseAt, fitDose, isProtocolId, lightDose, PROTOCOLS, referenceFor, topLevel } from '../core/protocols';
 import { type PlannedSession, PROTOCOL_IDS, type ProtocolId, type Readiness, type Scale5 } from '../core/types';
-import { BottomBar, Fold, Note, Scale, SourceList, SymptomPicker } from '../ui/parts';
+import { BottomBar, Fold, Note, Scale, SourceList, SymptomPicker, Why, WhyList } from '../ui/parts';
 import { SessionInfo, useDoseLabel } from '../ui/SessionInfo';
 import { useA, useAero, useFormat } from '../ui/useAero';
 import { useDose } from './Dashboard';
@@ -63,9 +64,10 @@ export function PlannedPage({ id }: { id: string }) {
 function Detail({ id, planned, back }: { id: ProtocolId; planned?: PlannedSession; back: string }) {
   const a = useA();
   const x = a.protocol;
+  const w = useT().training;
   const text = a.protocols[id];
   const protocol = PROTOCOLS[id];
-  const { fitness, profile, ready, done } = useAero();
+  const { fitness, profile, ready, done, today } = useAero();
   const [, go] = useLocation();
   const doseLabel = useDoseLabel();
   const doseOf = useDose();
@@ -83,20 +85,22 @@ function Detail({ id, planned, back }: { id: ProtocolId; planned?: PlannedSessio
     <main className="screen pb-36!">
       <PageHead title={text.name} onBack={() => go(back)} />
       <p className="mt-1 text-[17px] text-muted">{text.short}</p>
-      {planned && (
-        <Section title={x.why} className="mt-6">
-          <ul className="list-disc space-y-1.5 pl-5 leading-relaxed marker:text-violet-ink">
-            {profile.swapNext && id === 'easy' && planned.kind === 'key' && <li>{a.dashboard.swap}</li>}
-            {planned.notes.map((n) => <li key={n}>{x.notes[n]}</li>)}
-            {!planned.notes.length && <li>{planned.kind === 'easy' ? x.plainEasy : x.plain}</li>}
-            {advised.afterBreak && <li>{a.dashboard.break}</li>}
-            {advised.trimmed && <li>{x.trimmed}</li>}
-          </ul>
-        </Section>
-      )}
       <div className="mt-5">
         {p ? <SessionInfo p={p} /> : <Note tone="warn"><b className="block">{x.needs[protocol.prefer[0]!]}</b>{x.needText}</Note>}
       </div>
+      {planned && (
+        <Section title={w.whyTitle} className="mt-7">
+          <WhyList>
+            <Why kind="gives" title={w.gives}>{text.goal}</Why>
+            <Why kind="day" title={planned.day === today ? w.whyToday : w.whyDay}>
+              {[profile.swapNext && id === 'easy' && planned.kind === 'key' && a.dashboard.swap, ...planned.notes.map((n) => x.notes[n]), !planned.notes.length && (planned.kind === 'easy' ? x.plainEasy : x.plain)].filter(Boolean).join(' ')}
+            </Why>
+            <Why kind="numbers" title={w.whyNumbers}>
+              {[p?.speed && p.reference !== 'rpe' ? x.fromTest[p.reference](p.percent!) : x.fromFeel, advised.afterBreak && a.dashboard.break, advised.trimmed && x.trimmed].filter(Boolean).join(' ')}
+            </Why>
+          </WhyList>
+        </Section>
+      )}
       {!planned && p && (
         <Section title={x.dose} className="mt-7">
           <Stepper label={doseLabel(id, dose)} value={level} options={protocol.steps.map((_, i) => i)} format={(v) => `${v + 1} / ${topLevel(protocol) + 1}`} onChange={setLevel} />

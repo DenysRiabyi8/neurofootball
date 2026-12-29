@@ -4,7 +4,7 @@ import type { ReactiveText } from './uk';
 
 const n1 = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const en: ReactiveText = {
-  title: 'Reactive Football Intelligence', short: 'Reactive football', actions, science,
+  title: 'Reactive football', short: 'Reactive football', actions, science,
   exercises: {
     'dynamic-space': {
       name: 'Dynamic Space', short: 'Find the open direction while it is open', goal: 'See the open space, choose a direction and change the choice when it closes.', develops: 'Spatial orientation and choosing among several right decisions.',

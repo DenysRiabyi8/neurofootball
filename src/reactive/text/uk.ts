@@ -93,7 +93,7 @@ const labels: Record<EvidenceLabel, string> = { evidence: 'Підтвердже�
 const focus: Record<Focus, string> = { arrow: 'Стрілка', digit: 'Цифра', shape: 'Фігура' };
 
 export const uk = {
-  title: 'Reactive Football Intelligence', short: 'Реактивний футбол', exercises, actions, abilities, goals, ready, loadReasons, decisions, reasons, blocks, seasons, labels, science,
+  title: 'Реактивний футбол', short: 'Реактивний футбол', exercises, actions, abilities, goals, ready, loadReasons, decisions, reasons, blocks, seasons, labels, science,
   modes: { screen: 'На екрані', ball: 'З мʼячем' }, modeNotes: { screen: 'Відповідаєш дотиком. Точність і час вимірює застосунок.', ball: 'Телефон стоїть, торкатися його не треба. Після раунду оцінюєш себе сам.' },
   level: 'Рівень', levels: ['Початковий', 'Аматор', 'Просунутий', 'Еліт', 'Pro'], step: (n: number) => `крок ${n + 1} з 3`, paces: { 1: 'спокійний', 2: 'середній', 3: 'жвавий, але під контролем' }, pace: 'Темп ведення',
   dirs: { left: 'Ліворуч', right: 'Праворуч', forward: 'Вперед', back: 'Назад' }, foot: { left: 'Ліва нога', right: 'Права нога', both: 'Обидві' }, words: { stop: 'Стоп', keep: 'Веди далі', cancel: 'Скасовано', go: 'Торкнись' }, not: 'Крім', focus,

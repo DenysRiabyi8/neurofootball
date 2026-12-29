@@ -1,11 +1,11 @@
-import { BookOpen, CalendarDays, ChartNoAxesColumn, Dumbbell, FlaskConical, Library, Settings2, TrendingUp } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumn, Dumbbell, FlaskConical, Library, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { daysBetween } from '@/aerobic/core/days';
-import { Note, RowLink } from '@/aerobic/ui/parts';
+import { Fold, Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, Confirm, IconButton, PageHead, Section } from '@/design-system/ui';
+import { Button, Confirm, IconButton, PageHead } from '@/design-system/ui';
 import { useT } from '@/hooks/useData';
 import { EXERCISE_IDS } from '../core/exercises';
 import { relative } from '../core/formulas';
@@ -40,36 +40,38 @@ export function Dashboard() {
         </section>
       )}
 
-      {ready && (
-        <Section title={d.lifts}>
-          {lifts.length ? (
-            <>
-              <dl>
-                {lifts.map((id) => {
-                  const max = profile.lifts[id]!.max!;
-                  return (
-                    <div key={id} className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-0">
-                      <dt className="leading-snug">{s.exercises[id].name}</dt>
-                      <dd className="shrink-0 text-right font-semibold tabular-nums">{f.num(Math.round(max))} {s.units.kg}<span className="block text-[14px] font-normal text-muted">{f.num(relative(max, profile.bodyMass))} {s.progress.kgKg}</span></dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">{d.liftsNote}</p>
-            </>
-          ) : <p className="leading-relaxed text-muted">{d.noLifts}</p>}
-        </Section>
-      )}
-
       <nav className="mt-7 border-t border-line" aria-label={s.title}>
         {ready && <RowLink href="/strength/plan" icon={<CalendarDays size={24} />} title={d.program} note={plan && today >= plan.start && today <= strengthEnd(plan) ? s.plan.week(Math.floor(daysBetween(plan.start, today) / 7) + 1, plan.weeks) : undefined} />}
         {ready && !calendar.hold && <RowLink href="/strength/session/free" icon={<Dumbbell size={24} />} title={d.free} />}
         <RowLink href="/strength/tests" icon={<FlaskConical size={24} />} title={d.tests} note={tests[0] ? `${s.tests[tests[0].testId].name}, ${f.short(tests[0].day)}` : undefined} />
-        <RowLink href="/strength/exercises" icon={<Library size={24} />} title={d.library} />
-        <RowLink href="/progression" icon={<TrendingUp size={24} />} title={t.progression} />
         <RowLink href="/strength/progress" icon={<ChartNoAxesColumn size={24} />} title={d.progress} />
-        <RowLink href="/strength/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>
+      <div className="border-t border-line">
+        {ready && (
+          <Fold title={d.lifts}>
+            {lifts.length ? (
+              <>
+                <dl>
+                  {lifts.map((id) => {
+                    const max = profile.lifts[id]!.max!;
+                    return (
+                      <div key={id} className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-0">
+                        <dt className="leading-snug">{s.exercises[id].name}</dt>
+                        <dd className="shrink-0 text-right font-semibold tabular-nums">{f.num(Math.round(max))} {s.units.kg}<span className="block text-[14px] font-normal text-muted">{f.num(relative(max, profile.bodyMass))} {s.progress.kgKg}</span></dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <p className="mt-2 text-[14px] leading-relaxed text-muted">{d.liftsNote}</p>
+              </>
+            ) : <p className="leading-relaxed text-muted">{d.noLifts}</p>}
+          </Fold>
+        )}
+        <Fold title={t.more}>
+          <RowLink href="/strength/exercises" icon={<Library size={24} />} title={d.library} />
+          <RowLink href="/strength/science" icon={<BookOpen size={24} />} title={d.science} />
+        </Fold>
+      </div>
     </main>
   );
 }

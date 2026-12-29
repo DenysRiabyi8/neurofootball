@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { shiftDay } from '@/aerobic/core/days';
-import { Facts, Note, NumberField } from '@/aerobic/ui/parts';
+import { BottomBar, Facts, Fold, Note, NumberField, Why, WhyList } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
 import { Button, PageHead, Section, Sheet } from '@/design-system/ui';
@@ -14,9 +14,10 @@ import { aerobicWindow, strengthWindow } from '../core/recovery';
 import type { AerobicDose, AerobicTrack, PlannedDay, StrengthDose, StrengthTrack } from '../core/types';
 import { parseNumber, within } from '../core/validate';
 import { clearManual, moveSession, setManual } from '../service';
-import { DecisionLine, Hold } from '../ui/parts';
+import { Hold } from '../ui/parts';
 import { useShow } from '../ui/show';
 import { useNames, useP, useProgression } from '../ui/useProgression';
+import { useWhy } from '../ui/useWhy';
 
 /** The plan is counted again after every record, so an old link may point to nothing. */
 export function Gone() {
@@ -29,6 +30,8 @@ export function SessionPage({ id }: { id: string }) {
   const p = useP();
   const x = p.session;
   const f = useFormat();
+  const why = useWhy();
+  const name = useNames();
   const { input, plan, today, hold } = useProgression();
   const [, go] = useLocation();
   const [moving, setMoving] = useState(false);
@@ -37,35 +40,85 @@ export function SessionPage({ id }: { id: string }) {
   if (!s) return <Gone />;
   const run = s.aerobic && (input.tracks.find((t) => t.id === s.aerobic!.trackId) as AerobicTrack);
   const free = s.exact ? moveDays(input, plan, s) : [];
+  const lifts = s.strength.map((e) => ({ ...e, t: input.tracks.find((t) => t.id === e.trackId) as StrengthTrack }));
   const move = async (to: string) => {
     setMoving(false);
     await moveSession(db, s, to);
-    // Session numbers shift after a move, so the calendar opens on the new day
+    // Session numbers shift after a move, so the plan opens on the new day
     go(`/progression/plan?day=${to}`, { replace: true });
   };
   return (
-    <main className="screen">
-      <PageHead title={run ? p.types[s.aerobic!.dose.type] : p.kinds.strength} onBack={() => history.back()} />
-      <p className="mt-1 text-muted">{s.day === today ? p.dashboard.today : f.day(s.day)}. {s.exact ? x.exact : x.forecast}.</p>
-      {!!s.notes.length && <div className="mt-4"><Note tone={s.notes.some((n) => n === 'recovery' || n === 'deload' || n === 'match') ? 'warn' : 'plain'}>{s.notes.map((n) => p.notes[n]).join(' ')}</Note></div>}
-      {s.exact && <Button className="mt-5 w-full" onClick={() => go(`/progression/log/${s.key}`)}>{s.day === today ? p.dashboard.log : p.dashboard.early}</Button>}
-      {s.strength.map(({ trackId, dose }) => <Lift key={trackId} t={input.tracks.find((t) => t.id === trackId) as StrengthTrack} dose={dose} s={s} />)}
-      {run && <Run t={run} dose={s.aerobic!.dose} s={s} />}
+    <main className={s.exact ? 'screen pb-36!' : 'screen'}>
+      <PageHead title={why.title(s)} onBack={() => history.back()} />
+      <p className="mt-1 text-muted">{s.day === today ? p.dashboard.today : f.day(s.day)}{!s.exact && `. ${x.forecast}.`}</p>
+      {lifts.map(({ t, dose }) => <LiftCard key={t.id} t={t} dose={dose} name={lifts.length > 1} />)}
+      {run && <RunCard t={run} dose={s.aerobic!.dose} />}
+
+      <Section title={x.whyTitle}>
+        <WhyList>
+          <Why kind="gives" title={x.gives}>{why.gives(s)}</Why>
+          <Why kind="day" title={s.day === today ? x.whyToday : x.whyDay}>{why.day(s)}</Why>
+          <Why kind="numbers" title={x.whyNumbers}>
+            {run ? why.numbers(s, run.id) : lifts.map(({ t }) => <span key={t.id} className="mb-1 block last:mb-0">{lifts.length > 1 && <b className="font-semibold text-ink">{name(t)}. </b>}{why.numbers(s, t.id)}</span>)}
+          </Why>
+        </WhyList>
+      </Section>
+
       {!!free.length && <Button variant="outline" className="mt-6 w-full" onClick={() => setMoving(true)}>{x.move}</Button>}
+      <div className="mt-6 border-t border-line">
+        {lifts.map(({ t, dose }) => <Fold key={t.id} title={lifts.length > 1 ? `${x.details}: ${name(t).toLowerCase()}` : x.details}><LiftDetails t={t} dose={dose} s={s} /></Fold>)}
+        {run && <Fold title={x.details}><RunDetails t={run} dose={s.aerobic!.dose} s={s} /></Fold>}
+      </div>
       <Sheet open={moving} onClose={() => setMoving(false)} title={x.moveTitle}>
         <div className="grid gap-2">{free.map((d) => <Button key={d} variant="soft" className="justify-start!" onClick={() => void move(d)}>{d === today ? p.dashboard.today : f.day(d)}</Button>)}</div>
       </Sheet>
+      {s.exact && <BottomBar><Button className="w-full" onClick={() => go(`/progression/log/${s.key}`)}>{s.day === today ? p.dashboard.log : p.dashboard.early}</Button></BottomBar>}
     </main>
   );
 }
 
-/** The last decision about this track explains the numbers. */
-function Why({ id }: { id: string }) {
+/** The weight and one tile for each set. */
+function LiftCard({ t, dose, name: named }: { t: StrengthTrack; dose: StrengthDose; name: boolean }) {
   const p = useP();
-  const { input } = useProgression();
-  const last = input.logs.findLast((l) => l.aerobic?.trackId === id || l.strength.some((e) => e.trackId === id));
-  const decision = last && (last.aerobic?.trackId === id ? last.aerobic.decision : last.strength.find((e) => e.trackId === id)!.decision);
-  return decision ? <div className="mt-5"><h3 className="mb-1 text-[17px]">{p.session.whyTitle}</h3><DecisionLine d={decision} track={input.tracks.find((t) => t.id === id)} /></div> : null;
+  const x = p.session;
+  const show = useShow();
+  const name = useNames();
+  return (
+    <section className="mt-5 rounded-[26px] bg-surface p-5">
+      {named && <h2 className="mb-2 text-[19px]">{name(t)}</h2>}
+      <p className="text-[44px] leading-none font-bold tracking-tight tabular-nums">{show.load(t, dose.load)}</p>
+      {t.load !== 'bar' && <p className="mt-1 text-[15px] text-muted">{t.load === 'hand' ? x.perHand : x.added}</p>}
+      <p className="sr-only">{show.sets(dose)}</p>
+      <ol className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(64px,1fr))] gap-2" aria-hidden>
+        {Array.from({ length: dose.sets }, (_, i) => <li key={i} className="rounded-2xl bg-bg py-2.5 text-center"><span className="block text-[13px] text-muted">{x.setShort(i + 1)}</span><span className="block text-[24px] leading-tight font-bold tabular-nums">{dose.reps}</span></li>)}
+      </ol>
+      <p className="mt-3 text-[15px] text-muted">{x.restText(`${show.rest(dose.rest)} ${p.units.min}`)}</p>
+    </section>
+  );
+}
+
+/** The session as a strip: tall parts are fast, low ones are easy. */
+function RunCard({ t, dose }: { t: AerobicTrack; dose: AerobicDose }) {
+  const p = useP();
+  const x = p.session;
+  const show = useShow();
+  const { work, warm, cool } = dose;
+  const parts = work ? Array.from({ length: work.reps }, (_, i) => [{ size: work.seconds / 60, fast: true }, ...(i < work.reps - 1 ? [{ size: work.rest / 60, fast: false }] : [])]).flat() : [];
+  return (
+    <section className="mt-5 rounded-[26px] bg-surface p-5">
+      <p className="text-[44px] leading-none font-bold tracking-tight tabular-nums">{show.run(dose)}</p>
+      <p className="mt-2 text-[19px] tabular-nums">{dose.target ? show.range(t.activity, dose.target) : `${x.byFeel}, ${x.effortOf(...dose.rpe)}`}</p>
+      {work && (
+        <>
+          <div className="mt-5 flex h-13 items-end gap-[2px]" aria-hidden>
+            {[{ size: warm, fast: false }, ...parts, { size: cool, fast: false }].map((y, i) => <span key={i} className={y.fast ? 'h-full rounded-md bg-violet' : 'h-5 rounded-md bg-track'} style={{ flex: `${y.size} 1 0` }} />)}
+          </div>
+          <div className="mt-2 flex justify-between gap-2 text-[14px] text-muted"><span>{x.warmShort(warm)}</span><span className="font-semibold text-violet-ink">{x.fast}</span><span>{x.coolShort(cool)}</span></div>
+          <p className="mt-3 text-[15px] text-muted">{x.between}: {x.betweenText(mmss(work.rest * 1000))}</p>
+        </>
+      )}
+    </section>
+  );
 }
 function When({ up, keep, down }: { up: string; keep: string; down?: string }) {
   const x = useP().session;
@@ -85,12 +138,11 @@ function After({ s, id, systems, window }: { s: PlannedDay; id: string; systems:
   return <div className="mt-5"><h3 className="mb-1 text-[17px]">{x.after}</h3><p className="text-[15px] leading-relaxed text-muted">{x.afterText(systems, hours(window[0]), hours(window[1]))}. {x.readyIf} {next && x.following(f.day(next.day).toLowerCase())}</p></div>;
 }
 
-function Lift({ t, dose, s }: { t: StrengthTrack; dose: StrengthDose; s: PlannedDay }) {
+function LiftDetails({ t, dose, s }: { t: StrengthTrack; dose: StrengthDose; s: PlannedDay }) {
   const p = useP();
   const x = p.session;
   const f = useFormat();
   const show = useShow();
-  const name = useNames();
   const { plan } = useProgression();
   const [editing, setEditing] = useState(false);
   const { window } = strengthWindow({ rir: dose.rir, sets: dose.sets, level: t.level, fresh: false, fast: dose.variant === 'fast' });
@@ -98,25 +150,18 @@ function Lift({ t, dose, s }: { t: StrengthTrack; dose: StrengthDose; s: Planned
   const warm = show.warm(t, dose);
   const low = roundLoad(dose.load * 0.9, t.step);
   return (
-    <Section title={name(t)}>
-      <div className="rounded-[26px] bg-surface p-5">
-        <p className="text-muted">{p.variants[dose.variant]}</p>
-        <p className="mt-1 text-[44px] leading-none font-bold tracking-tight tabular-nums">{show.load(t, dose.load)}</p>
-        {t.load !== 'bar' && <p className="mt-1 text-[15px] text-muted">{t.load === 'hand' ? x.perHand : x.added}</p>}
-        <p className="mt-2 text-[22px] font-semibold tabular-nums">{dose.sets} × {dose.reps}</p>
-      </div>
+    <>
       <Facts rows={[
-        [x.rir, x.rirValue(dose.rir)], [x.rest, `${show.rest(dose.rest)} ${p.units.min}`], [x.pct, `${Math.round(dose.pct * 100)}%`], [x.volume, `${f.num(dose.volume)} ${p.units.kg}`], [x.tempo, dose.variant === 'fast' ? x.tempoFast : x.tempoSlow],
         ...(warm ? [[x.warm, warm] as [string, string]] : []),
+        [x.rir, x.rirValue(dose.rir)], [x.tempo, dose.variant === 'fast' ? x.tempoFast : x.tempoSlow], [x.pct, `${Math.round(dose.pct * 100)}%`], [x.volume, `${f.num(dose.volume)} ${p.units.kg}`],
       ]} />
       {s.notes.includes('check') && dose.variant !== 'fast' && <div className="mt-3"><Note>{x.checkStrength}</Note></div>}
-      {s.exact && <Why id={t.id} />}
       {dose.variant === 'fast' ? <p className="mt-5 text-[15px] leading-relaxed text-muted">{x.fastRule}</p> : <When up={t.goal === 'maintain' ? x.strengthMaintain : x.strengthUp(dose.rir)} keep={x.strengthKeep} down={x.strengthDown} />}
       <After s={s} id={t.id} systems={p.systems[t.region]} window={[window[0] * k, window[1] * k]} />
       {!dose.light && <p className="mt-3 text-[15px] leading-relaxed text-muted"><b className="text-ink">{x.lighter}.</b> {x.lighterStrength(`${Math.max(1, Math.round(dose.sets / 2))} × ${Math.min(dose.reps, dose.range[0])}, ${show.load(t, low)}`)}</p>}
       {s.exact && <Button variant="quiet" className="mt-2 px-0" onClick={() => setEditing(true)}>{x.manual}</Button>}
       <Sheet open={editing} onClose={() => setEditing(false)} title={x.manualTitle}><Manual t={t} dose={dose} onDone={() => setEditing(false)} set={s.notes.includes('manual')} /></Sheet>
-    </Section>
+    </>
   );
 }
 function Manual({ t, dose, set, onDone }: { t: StrengthTrack; dose: StrengthDose; set: boolean; onDone: () => void }) {
@@ -142,7 +187,7 @@ function Manual({ t, dose, set, onDone }: { t: StrengthTrack; dose: StrengthDose
   );
 }
 
-function Run({ t, dose, s }: { t: AerobicTrack; dose: AerobicDose; s: PlannedDay }) {
+function RunDetails({ t, dose, s }: { t: AerobicTrack; dose: AerobicDose; s: PlannedDay }) {
   const p = useP();
   const x = p.session;
   const show = useShow();
@@ -154,21 +199,13 @@ function Run({ t, dose, s }: { t: AerobicTrack; dose: AerobicDose; s: PlannedDay
   const hard = isHard(dose.type);
   const amount = Number(minutes);
   return (
-    <Section title={p.activities[t.activity]}>
-      <div className="rounded-[26px] bg-surface p-5">
-        <p className="text-[44px] leading-none font-bold tracking-tight tabular-nums">{show.run(dose)}</p>
-        <p className="mt-2 text-[20px] font-semibold tabular-nums">{dose.target ? show.range(t.activity, dose.target) : x.byFeel}</p>
-      </div>
+    <>
       <Facts rows={[
         [x.effort, x.effortOf(...dose.rpe)],
         ...(dose.hr ? [[x.hr, `${dose.hr[0]}–${dose.hr[1]} ${p.units.bpm}`] as [string, string]] : []),
-        ...(dose.work ? [[x.between, x.betweenText(mmss(dose.work.rest * 1000))] as [string, string]] : []),
-        ...(dose.warm ? [[x.warmCool, x.minutes(dose.warm, dose.cool)] as [string, string]] : []),
         [x.whole, `${dose.minutes} ${p.units.min}`],
         ...(dose.metres ? [[x.distance, `≈ ${show.distance(dose.metres)}`] as [string, string]] : []),
       ]} />
-      {dose.type === 'check' && <div className="mt-3"><Note>{x.checkText}</Note></div>}
-      {s.exact && <Why id={t.id} />}
       {dose.type !== 'check' && (hard ? <When up={x.hardUp(dose.rpe[1])} keep={x.hardKeep} down={x.hardDown} /> : <When up={x.easyUp} keep={x.easyKeep} down={x.easyDown} />)}
       <After s={s} id={t.id} systems={p.systems.cardio} window={[window[0] * k, window[1] * k]} />
       {hard && <p className="mt-3 text-[15px] leading-relaxed text-muted"><b className="text-ink">{x.lighter}.</b> {x.lighterAerobic(Math.max(15, Math.round((dose.minutes * 0.6) / 5) * 5))}</p>}
@@ -181,7 +218,7 @@ function Run({ t, dose, s }: { t: AerobicTrack; dose: AerobicDose; s: PlannedDay
           {s.notes.includes('manual') && <Button variant="quiet" className="w-full" onClick={() => void clearManual(db, t.id).then(() => setEditing(false))}>{x.manualClear}</Button>}
         </div>
       </Sheet>
-    </Section>
+    </>
   );
 }
 export const yesterdayOf = (today: string) => shiftDay(today, -1);
