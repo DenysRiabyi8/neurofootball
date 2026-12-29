@@ -1,10 +1,11 @@
-import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Users } from 'lucide-react';
+import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Route, Users } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { shiftDay } from '@/aerobic/core/days';
 import { Why, WhyList } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { cx, PageHead, Section, Segmented } from '@/design-system/ui';
+import { distanceOf } from '../core/aerobic';
 import { dayInfo, storyOf, type WeekSum, weekSums } from '../core/explain';
 import { weekOf } from '../core/schedule';
 import { isDay } from '../core/validate';
@@ -68,9 +69,13 @@ function Reasons({ checks }: { checks: number[] }) {
     if (!s) return [];
     const grows = s.kind === 'strength' ? s.to.volume !== s.from.volume || s.to.load > s.from.load : s.to > s.from * 1.05;
     const text = s.maintain ? [x.maintain]
-      : s.kind === 'strength' && t.kind === 'strength' ? [grows && s.to.load >= s.from.load ? x.lift(show.lift(t, s.from), show.lift(t, s.to)) : x.liftSame, s.to.sets > s.from.sets && x.sets, s.mixed && x.mixed, grows && input.settings.weeks >= 24 && x.slower]
-        : s.kind === 'aerobic' ? [grows ? x.run(f.num(s.from), f.num(s.to)) : x.runSame, s.easy > 0 && x.easy(s.easy, s.all), s.taper && x.taper] : [];
-    return [{ id: t.id, title: name(t), text: text.filter(Boolean).join(' '), icon: t.kind === 'strength' ? Dumbbell : Activity }];
+      : s.kind === 'strength' && t.kind === 'strength' ? [grows && s.to.load >= s.from.load ? x.lift(show.lift(t, s.from), show.lift(t, s.to)) : x.liftSame, s.to.sets > s.from.sets && x.sets, s.shared.length > 0 && x.shared(s.shared.map((id) => name(input.tracks.find((y) => y.id === id)).toLowerCase()).join(', ')), s.mixed && x.mixed, grows && input.settings.weeks >= 24 && x.slower]
+        : s.kind === 'aerobic' && t.kind === 'aerobic' ? [distanceOf(t) && x.distance[distanceOf(t)!], grows ? x.run(f.num(s.from), f.num(s.to)) : x.runSame, s.easy > 0 && !distanceOf(t) && x.easy(s.easy, s.all), s.paced && x.paced, s.taper && x.taper] : [];
+    const far = s.kind === 'aerobic' && s.far;
+    return [
+      { id: t.id, title: name(t), text: text.filter(Boolean).join(' '), icon: t.kind === 'strength' ? Dumbbell : Activity },
+      ...(far ? [{ id: `${t.id}-far`, title: x.farTitle, text: [x.far(f.num(far.week), f.num(far.longest)), !far.enough && x.farLess(far.study.week, far.study.longest)].filter(Boolean).join(' '), icon: Route }] : []),
+    ];
   });
   if (!items.length) return null;
   return (

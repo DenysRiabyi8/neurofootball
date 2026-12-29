@@ -16,10 +16,12 @@ export const en: PgText = {
   levelNotes: { new: 'up to half a year of regular training', some: 'half a year to a year', trained: 'one to three years', high: 'over three years on a program' },
   strengthGoals: { strength: 'Strength', muscle: 'Muscle', power: 'Power', maintain: 'Maintain' },
   aerobicGoals: { base: 'Endurance', power: 'Speed', race: 'Distance', maintain: 'Maintain' },
+  muscles: { front: 'Front of the thighs', rear: 'Back of the thighs and glutes', calf: 'Calves', push: 'Chest, shoulders, triceps', pull: 'Back and biceps' },
+  races: { half: 'Half marathon', marathon: 'Marathon' },
   regions: { legs: 'Legs', upper: 'Upper body' },
   systems: { legs: 'Legs', upper: 'Upper body', cardio: 'Heart and breathing' },
   variants: { base: 'Main session', heavy: 'Heavy, few reps', medium: 'Medium', volume: 'More reps', fast: 'Fast, explosive reps' },
-  types: { easy: 'Easy', long: 'Long easy', tempo: 'Tempo repeats', vo2: 'Long intervals', short: 'Short intervals', check: 'Check result' },
+  types: { easy: 'Easy', long: 'Long easy', tempo: 'Tempo repeats', vo2: 'Long intervals', short: 'Short intervals', pace: 'At race pace', check: 'Check result' },
   runs: { run: ['Easy run', 'Long easy run', 'Running check'], bike: ['Easy ride', 'Long easy ride', 'Cycling check'], row: ['Easy rowing', 'Long easy rowing', 'Rowing check'], swim: ['Easy swim', 'Long easy swim', 'Swimming check'], other: ['Easy cardio', 'Long easy cardio', 'Cardio check'] },
   kinds: { strength: 'Strength', aerobic: 'Cardio' },
   pains: ['None', 'It bothered me a little', 'I had to stop'],
@@ -41,6 +43,7 @@ export const en: PgText = {
   health: 'Health', healthNeed: 'Answer the three health questions',
 
   form: {
+    target: 'Wanted one-rep maximum, kg', targetTime: 'Wanted time', targetNote: 'Optional. The load is counted from what you can do now, not from what you want.', otherDistance: 'Other', time0: 'Time for one session, min', noLimit: 'No limit', timeNote: 'Warm-up included. Applies to the whole plan.', timeLong: 'A long distance also needs longer sessions.',
     term: 'How many weeks', termRestart: (n) => `The whole plan will start today and last ${n}. Your history and current weights stay.`, termJoin: (n, all) => `The new goal joins your plan. Now it is week ${n} of ${all}.`,
     stepTitles: ['Your result', 'Goal and experience', 'Term and days', 'All set'], stepOf: (n, all) => `Step ${n} of ${all}`, next: 'Next',
     strengthTitle: 'Strength exercise', aerobicTitle: 'Cardio', result: 'Your result', resultStrength: 'The last hard set you remember well.', resultAerobic: 'Your best all-out result from the last two months.',
@@ -71,7 +74,7 @@ export const en: PgText = {
   },
   notes: {
     recovery: 'You are still recovering from the last load, so the day or the weight was changed.', match: 'A match is close, so the load is lower or the day was moved.', team: 'You have team training on this day.', sameDay: 'Two sessions in one day: strength first, cardio at least 6 hours later.', otherPlan: 'Another section already has a session on this day.', dropped: 'Not every session fits in the week without harming recovery.',
-    hardLimit: 'Too many hard days, so some became easy according to your priority.', deload: 'An easier session to clear fatigue.', afterBreak: 'There was a break, so the load is a little lower.', manual: 'Numbers changed by hand.', moved: 'Day changed by hand.', check: 'Check week.', taper: 'Less volume at the same pace before the distance.',
+    hardLimit: 'Too many hard days, so some became easy according to your priority.', deload: 'An easier session to clear fatigue.', afterBreak: 'There was a break, so the load is a little lower.', manual: 'Numbers changed by hand.', moved: 'Day changed by hand.', check: 'Check week.', taper: 'Less volume at the same pace before the distance.', time: 'The session was shortened to fit your time.',
   },
 
   log: {
@@ -89,8 +92,13 @@ export const en: PgText = {
   changed: { load: (a, b) => `${a} → ${b} kg`, reps: (a, b) => `${a} → ${b} reps`, sets: (a, b) => `${a} → ${b} sets`, level: (up) => (up ? 'More intervals next time' : 'Fewer intervals next time'), speed: (p) => `Pace: ${p}` },
 
   track: {
-    now: 'Now', max: 'One-rep maximum', anchor: '40-minute pace', error: (p) => `error about ±${p}%`, tested: 'tested', estimated: 'estimated', chart: 'Forecast and results', expected: 'Forecast', range: 'Possible range', actual: 'Actual', chartNote: 'The forecast describes an average person and does not promise a result. The plan follows the facts.', race: 'Forecast for the distance', raceNote: 'For a marathon the formula is usually too optimistic.',
+    now: 'Now', max: 'One-rep maximum', anchor: '40-minute pace', error: (p) => `error about ±${p}%`, tested: 'tested', estimated: 'estimated', chart: 'Forecast and results', expected: 'Forecast', range: 'Possible range', actual: 'Actual', chartNote: 'The forecast describes an average person and does not promise a result. The plan follows the facts.', race: 'Forecast for the distance', edited: (a, b) => `Goal: ${a} → ${b}`, editedRest: 'Plan conditions changed', raceNote: 'For a marathon the formula is usually too optimistic.',
     history: 'History', historyEmpty: 'Your records and the reasons for changes will appear here.', newResult: 'Enter a new result', edit: 'Change the goal', remove: 'Delete the plan', removeTitle: 'Delete this plan?', removeText: 'Recorded sessions stay in the load history, but the plan cannot be restored.', result: 'New result', missed: 'Missed', manual: 'Own numbers', retest: 'Progress has stopped. Check your current result and enter it.', deleteLog: 'Delete the record', deleteLogTitle: 'Delete this record?', deleteLogText: 'The plan will be updated without it.',
+  },
+  target: {
+    title: 'Your target', verdicts: { done: 'Already reached', real: 'Realistic', bold: 'Ambitious', short: 'Not enough time' }, far: 'A distant target',
+    done: 'The current estimate is already at the target. You can set a higher one.', real: (n) => `It usually takes about ${n}. The plan will still be running by then.`, bold: 'Possible within the plan only if you progress faster than usual.', short: 'People do not usually gain this much within the plan.',
+    need: (n) => `It usually takes about ${n}.`, thin: 'Your speed is enough, but the plan has too few kilometres for this distance, so the forecast is too optimistic. A longer plan or more running a week will help.', longer: 'Choose a longer term or a closer target.', never: 'The forecast does not get there even in three years, so start with a closer target.', note: 'This is an estimate, not a promise. It is updated after every record.',
   },
   plan: {
     title: (n) => `Plan for ${n}`, show: 'What to show', thisWeek: 'This week', week: (n) => `Week ${n}`, upTo: (kg) => `up to ${kg} kg`, lifts: (n) => plural(n, 'strength session', 'strength sessions'), cardio: (n) => `cardio ${n} min`,
@@ -104,15 +112,19 @@ export const en: PgText = {
   story: {
     title: 'Why the plan looks like this', lift: (from, to) => `From ${from} to ${to}. Reps grow first, then the weight, in small steps.`, liftSame: 'The load hardly changes, because for this goal quality matters more.', sets: 'Later sets are added too.', slower: 'Strength grows slower with time, so in a long plan the weight may stay the same for a while.', mixed: 'Harder and easier sessions alternate to leave more recovery between the hard ones.',
     run: (from, to) => `From ${from} to ${to} minutes a week. Volume grows first, speed later.`, runSame: 'The minutes a week stay about the same as at the start.', easy: (n, all) => `Easy sessions: ${n} of ${all}. They build endurance and leave energy for the hard ones.`, taper: 'The last two weeks are lighter, so you reach the distance fresh.',
+    distance: { middle: 'The distance is short, so there are more fast intervals and less long running.', five: 'For this distance intervals and tempo repeats take turns.', ten: 'For this distance tempo repeats matter most, and intervals add to them.', half: 'The distance is long, so there are more minutes, longer easy sessions and tempo repeats.', marathon: 'The distance is very long, so weekly minutes and long easy sessions matter most.' },
+    paced: 'Repeats at race pace appear closer to the end.', farTitle: 'Kilometres', far: (week, longest) => `The largest week is about ${week} km, the longest session ${longest} km.`,
+    farLess: (week, longest) => `In a study of recreational runners, those who ran over ${week} km a week and over ${longest} km at once finished faster. This plan does not reach that.`,
+    shared: (names) => `The same muscles are also trained by ${names}, so the sets are split between the exercises.`,
     maintain: 'The goal is to maintain, so the load does not grow without a need.', checks: 'Result check', checksText: (list) => `Week ${list}. The new result corrects the numbers that follow.`,
   },
   why: {
     strength: { base: 'Makes your muscles stronger and your technique steadier.', heavy: 'Teaches you to lift more.', medium: 'Keeps your strength up without extra fatigue.', volume: 'More reps give your muscles more work to grow.', fast: 'Teaches you to use strength fast, as in a sprint or a jump.', maintain: 'Keeps the strength you already have.' },
-    aerobic: { easy: 'Builds endurance and costs almost no energy.', long: 'Teaches your body to work for a long time.', tempo: 'Teaches you to hold a fast pace longer.', vo2: 'Makes your heart and lungs work almost flat out. That is how endurance grows.', short: 'Teaches you to work fast even when it is already hard.', check: 'Shows whether the plan works and corrects the pace.' },
+    aerobic: { easy: 'Builds endurance and costs almost no energy.', long: 'Teaches your body to work for a long time.', tempo: 'Teaches you to hold a fast pace longer.', vo2: 'Makes your heart and lungs work almost flat out. That is how endurance grows.', short: 'Teaches you to work fast even when it is already hard.', pace: 'Gets you used to the pace of your distance.', check: 'Shows whether the plan works and corrects the pace.' },
     day: { afterRest: 'The day before is rest, so you should have the energy.', afterEasy: 'The day before is only easy cardio, so you should have the energy.', spread: 'The plan places hard days so that they disturb each other as little as possible.', free: 'This is the nearest of your free days.', easyAfter: 'The day before was loaded, so this one is easy.', easyBefore: 'A harder session comes next, so this one is easy.', easyBetween: 'Easy days add endurance and leave energy for the hard ones.' },
     lift: (max, load, n, rir) => `Your one-rep maximum is about ${max}. With ${load} you should manage ${n} and have about ${rir} more left.`,
     fast: (max) => `The weight is lighter because speed matters here. Your one-rep maximum is about ${max}.`,
-    pace: { easy: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, long: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, tempo: (v) => `Close to the pace you can hold for about 40 minutes (${v}).`, vo2: (v) => `Faster than the pace you can hold for about 40 minutes (${v}), so the intervals are short.`, short: (v) => `Much faster than the pace you can hold for about 40 minutes (${v}), so the intervals are very short.` },
+    pace: { easy: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, long: (v) => `Clearly slower than the pace you can hold for about 40 minutes (${v}).`, tempo: (v) => `Close to the pace you can hold for about 40 minutes (${v}).`, vo2: (v) => `Faster than the pace you can hold for about 40 minutes (${v}), so the intervals are short.`, short: (v) => `Much faster than the pace you can hold for about 40 minutes (${v}), so the intervals are very short.`, pace: () => 'The pace your current result predicts for this distance. The time you want does not affect it.' },
     byFeel: (a, b) => `There is no result to count a pace from yet, so keep the effort at ${a}–${b} of 10.`,
   },
   recovery: {
@@ -133,7 +145,7 @@ export const en: PgText = {
     blend: ['Combining new and old results', 'One set moves the estimate only partly: the less exact the record, the smaller the move.', 'Not tested on people.', 'The method is known in statistics, its settings are ours.'],
     schemes: ['Sets and reps', 'The goal sets the rep range. After the first months heavy and lighter days alternate.', 'Healthy adults.', 'Differences between schemes are small when the volume is equal.'],
     double: ['Reps first, then weight', 'At the top of the range the weight grows by the smallest step, never more than 5%.', 'Young adults.', 'Other ways to progress give similar results.'],
-    weekSets: ['Weekly set limit', 'From 9 to 16 hard sets of one exercise depending on experience.', 'A summary of many studies.', 'The benefit shrinks as volume grows. The exact limit for a person is unknown, the numbers are ours.'],
+    weekSets: ['Weekly set limit', 'From 9 to 16 hard sets for a muscle group depending on experience. Exercises for the same muscles share them.', 'A summary of many studies.', 'The benefit shrinks as volume grows. The exact limit for a person is unknown, the numbers are ours.'],
     strengthGrowth: ['Strength forecast', 'Gains slow down with time along a logarithm.', 'People who trained once a week for up to seven years, and powerlifters.', 'We chose the starting point for your experience.'],
     stall: ['Plateau and decline', 'Records over several weeks are compared. One bad session decides nothing.', 'Coach surveys and small experiments.', 'Science does not know exactly when an easier week is due.'],
     strengthBreak: ['Return after a break', 'After three weeks without the exercise the weight drops 5% for every two weeks.', 'Adults who stopped training.', 'Losses differ a lot. The 5% step is ours.'],
@@ -148,6 +160,8 @@ export const en: PgText = {
     weekGrowth: ['Weekly growth', '3 to 8% a week, and only when the week before was completed.', 'Beginner and amateur runners.', 'No safe percentage for everyone was found, so the 10% rule is not used as a norm. The numbers are ours.'],
     spike: ['Length of one session', 'A run is not longer than 110% of the longest in 30 days. There is also a general limit, from 75 min for a beginner to 165 min at a high level.', '5200 runners.', 'This is a link, not a proven cause. The 120% limit for other sports and the general limit are ours.'],
     aerobicGrowth: ['Endurance forecast', 'Gains over a cycle are 1.5 to 10% and level off.', 'Summaries of studies on adults.', 'The size is careful, below the average in studies.'],
+    distance: ['Preparing for a distance', 'The longer the distance, the more minutes and the longer the easy sessions. The shorter it is, the more fast intervals.', 'Runners from recreational to world class.', 'Mostly observations, not experiments. The direction comes from studies, all the numbers are ours.'],
+    racePace: ['Race pace', 'The last part of the plan has repeats at the pace that your current result predicts.', 'Middle- and long-distance runners.', 'Studies support such work but give no exact amount. The numbers are ours.'],
     taper: ['Before the distance', 'The last two weeks have less volume at the same pace.', 'Trained athletes.', 'There is little data on beginners.'],
     aerobicBreak: ['Break in cardio', 'After 10 days off sessions are shorter with fewer intervals, and after two weeks the pace is slower, by up to 10%.', 'Trained athletes.', 'The size of the step is ours.'],
     liftWindow: ['Recovery after strength', 'About 24–48 hours, or 48–72 after sets to failure.', 'Mostly young trained men.', 'It may take longer after high volume or new exercises. The corrections are ours.'],
@@ -160,6 +174,8 @@ export const en: PgText = {
     hardDays: ['Limit of hard days', 'Three to six a week, matches included.', 'Not tested as a separate rule.', 'The numbers are ours.'],
     matchDays: ['Days around a match', 'Nothing hard the day before a match and the day after.', 'Football players.', 'Some players are not fully recovered even after 72 hours.'],
     range: ['Forecast range', 'The forecast shows where about 80% of people fall.', '585 adults in a strength study.', 'The same spread for cardio is an assumption.'],
+    target: ['Judging the target', 'The wanted result is compared with the forecast for the end of the plan: within usual growth, in the upper part of the range or outside it.', 'The same basis as the strength and endurance forecasts.', 'The forecast describes an average person. The verdict guarantees nothing and does not change the load.'],
+    sessionTime: ['Session time', 'When time is short there are fewer sets or minutes, while the rest between heavy sets stays.', 'A review of time-efficient training.', 'We estimated the length of sets, warm-ups and changes ourselves.'],
     notUsed: ['What is not used', 'The fitness minus fatigue model and the acute to chronic load ratio.', 'Athletes.', 'Their parameters are unstable or the link with injuries is not proven, so an exact peak date would be invented.'],
   },
 };

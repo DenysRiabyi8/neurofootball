@@ -305,5 +305,106 @@ for (const width of [320, 375, 768, 1024, 1440]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
       if (width === 320 || width === 1440) await shot(page, `w${path.replace(/\W+/g, '-').slice(0, 40)}`);
     }
+    // The steps of the form that hold the most buttons
+    await page.goto('/progression/new/aerobic');
+    await page.getByLabel('Дистанція, м', { exact: true }).first().fill('5000');
+    await page.getByLabel(/^Час/).first().fill('25:00');
+    await next(page);
+    await page.getByRole('radio', { name: 'Дистанція', exact: true }).click();
+    await page.getByRole('radio', { name: 'Марафон', exact: true }).click();
+    await page.getByLabel(/^Бажаний час/).fill('4:00:00');
+    for (const step of ['race', 'time', 'ready']) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), step).toBeLessThanOrEqual(0);
+      expect(await page.getByRole('radio').evaluateAll((xs) => xs.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent)), step).toEqual([]);
+      if (width === 320 || width === 1440) await shot(page, `wf-${step}`);
+      if (step !== 'ready') await next(page);
+    }
   });
 }
+
+test('a target gets an honest answer before and after the plan is made', async ({ page }) => {
+  await page.goto('/progression/new/strength');
+  await page.getByLabel('Вага, кг', { exact: true }).fill('130');
+  await page.getByLabel('Повтори', { exact: true }).fill('1');
+  await page.getByRole('radio', { name: '0', exact: true }).click();
+  await next(page);
+  await page.getByLabel('Бажаний максимум на один раз, кг').fill('160');
+  await shot(page, 'target-form');
+  await next(page);
+  await page.getByRole('radio', { name: '45', exact: true }).click();
+  await shot(page, 'time-form');
+  await next(page);
+  await healthy(page);
+  await expect(page.getByTestId('target')).toContainText('160 кг');
+  await expect(page.getByTestId('target')).toContainText('Далека ціль');
+  await shot(page, 'target-strength');
+  await create(page);
+  await page.getByRole('link', { name: /максимум на один раз/ }).click();
+  await expect(page.getByTestId('target')).toContainText('Далека ціль');
+  await shot(page, 'target-track');
+  // A closer target is judged at once, and it is not a change of the plan
+  await btn(page, 'Змінити мету').click();
+  await page.getByLabel('Бажаний максимум на один раз, кг').fill('131');
+  await expect(page.getByTestId('target')).toContainText('Реально');
+  await btn(page, 'Зберегти').click();
+  await expect(page.getByTestId('target')).toContainText('Реально');
+  await expect(page.getByText('Тут з’являться записи')).toBeVisible();
+});
+
+test('a race has its own plan, a time and a pace', async ({ page }) => {
+  await page.goto('/progression/new/aerobic');
+  await page.getByLabel('Дистанція, м', { exact: true }).first().fill('5000');
+  await page.getByLabel(/^Час/).first().fill('25:00');
+  await next(page);
+  await page.getByRole('radio', { name: 'Дистанція', exact: true }).click();
+  await page.getByRole('radio', { name: 'Півмарафон', exact: true }).click();
+  await page.getByLabel(/^Бажаний час/).fill('5:00');
+  await next(page);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel(/^Бажаний час/).fill('1:52:00');
+  await shot(page, 'race-form');
+  await next(page);
+  await next(page);
+  await healthy(page);
+  await expect(page.getByTestId('target')).toContainText('Півмарафон, 1:52:00');
+  await expect(page.getByTestId('target')).toContainText('кілометрів у плані замало');
+  await shot(page, 'race-ready');
+  await btn(page, 'Створити план').click();
+  await expect(page.getByText(/Дистанція довга/)).toBeVisible();
+  await shot(page, 'race-plan');
+  await page.getByRole('button', { name: /^Тиждень 9/ }).click();
+  await expect(page.getByText('У темпі дистанції').first()).toBeVisible();
+});
+
+test('another goal keeps the progress and stands in the history', async ({ page }) => {
+  await addSquat(page);
+  await create(page);
+  await btn(page, 'Почати').click();
+  await btn(page, 'Записати результат').click();
+  await fine(page);
+  await btn(page, 'Зберегти').click();
+  await btn(page, 'До плану').click();
+  const row = page.getByRole('link', { name: /максимум на один раз/ });
+  const before = (await row.textContent())!.match(/≈ (\d+)/)![1];
+  await row.click();
+  await btn(page, 'Змінити мету').click();
+  await page.getByRole('radio', { name: 'М’язи', exact: true }).click();
+  await page.clock.runFor(1000);
+  await btn(page, 'Зберегти').click();
+  await expect(page.getByText('Мета: Сила → М’язи')).toBeVisible();
+  await shot(page, 'goal-history');
+  await btn(page, 'Назад').click();
+  expect((await row.textContent())!.match(/≈ (\d+)/)![1]).toBe(before);
+});
+
+test('the time of one training can be changed later', async ({ page }) => {
+  await addRun(page);
+  await create(page);
+  await page.goto('/progression/settings');
+  await page.getByRole('radio', { name: '30', exact: true }).click();
+  await shot(page, 'settings-time');
+  await btn(page, 'Зберегти').click();
+  await expect(page).toHaveURL(/\/progression$/);
+  await btn(page, 'Почати').click();
+  await expect(page.getByText(/скорочено, щоб вкластися/)).toBeVisible();
+});

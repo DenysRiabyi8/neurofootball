@@ -67,6 +67,12 @@ const OWN = {
   doma2019: ["Doma K et al. Training Considerations for Optimising Endurance Development: An Alternate Concurrent Training Perspective. Sports Med, 2019", "10.1007/s40279-019-01072-2", '30847824'],
   blagrove2018: ["Blagrove RC et al. Effects of Strength Training on the Physiological Determinants of Middle- and Long-Distance Running Performance: A Systematic Review. Sports Med, 2018", "10.1007/s40279-017-0835-7", '29249083'],
   llanos2024: ["Llanos-Lagos C et al. The Effect of Strength Training Methods on Middle-Distance and Long-Distance Runners' Athletic Performance: A Systematic Review with Meta-analysis. Sports Med, 2024", "10.1007/s40279-024-02018-z", '38627351'],
+  haugen2021: ["Haugen T et al. Crossing the Golden Training Divide: The Science and Practice of Training World-Class 800- and 1500-m Runners. Sports Med, 2021", "10.1007/s40279-021-01481-2", '34021488'],
+  doherty2020: ["Doherty C et al. An evaluation of the training determinants of marathon performance: A meta-analysis with meta-regression. J Sci Med Sport, 2020", "10.1016/j.jsams.2019.09.013", '31704026'],
+  fokkema2020: ["Fokkema T et al. Training for a (half-)marathon: Training volume and longest endurance run related to performance and running injuries. Scand J Med Sci Sports, 2020", "10.1111/sms.13725", '32421886'],
+  muniz2025: ["Muniz-Pumares D et al. The Training Intensity Distribution of Marathon Runners Across Performance Levels. Sports Med, 2025", "10.1007/s40279-024-02137-7", '39616560'],
+  kenneally2018: ["Kenneally M et al. The Effect of Periodization and Training Intensity Distribution on Middle- and Long-Distance Running Performance: A Systematic Review. Int J Sports Physiol Perform, 2018", "10.1123/ijspp.2017-0327", '29182410'],
+  iversen2021: ["Iversen VM et al. No Time to Lift? Designing Time-Efficient Training Programs for Strength and Hypertrophy: A Narrative Review. Sports Med, 2021", "10.1007/s40279-021-01490-1", '34125411'],
 } satisfies Record<string, readonly [string, string, string | null]>;
 export const PG_SOURCES = { ...AEROBIC, ...STRENGTH, ...OWN } as const;
 export type PgSource = keyof typeof AEROBIC | keyof typeof STRENGTH | keyof typeof OWN;
@@ -83,7 +89,7 @@ interface Rule {
 }
 /** Day when the records were last compared with PubMed. */
 export const CHECKED = '2026-12-29';
-const r = (group: Rule['group'], kind: RuleKind, evidence: Evidence, sources: PgSource[]): Rule => ({ group, kind, evidence, sources, version: '1.0.0' });
+const r = (group: Rule['group'], kind: RuleKind, evidence: Evidence, sources: PgSource[], version = '1.0.0'): Rule => ({ group, kind, evidence, sources, version });
 
 export const RULES = {
   e1rm: r('strength', 'model', 'study', ['lesuer1997', 'reynolds2006', 'nuzzo2024', 'grgic2020']),
@@ -91,7 +97,7 @@ export const RULES = {
   blend: r('strength', 'own', 'own', ['grgic2020', 'halperin2022', 'greig2020']),
   schemes: r('strength', 'finding', 'consensus', ['acsm2026', 'moesgaard2022', 'hickmott2022']),
   double: r('strength', 'finding', 'study', ['plotkin2022', 'huang2025', 'acsm2009']),
-  weekSets: r('strength', 'own', 'review', ['pelland2026', 'schoenfeld2017', 'robinson2024', 'ralston2017']),
+  weekSets: r('strength', 'own', 'review', ['pelland2026', 'schoenfeld2017', 'robinson2024', 'ralston2017', 'iversen2021'], '1.1.0'),
   strengthGrowth: r('strength', 'own', 'study', ['steele2023', 'latella2020']),
   stall: r('strength', 'own', 'own', ['bell2023', 'coleman2024', 'rogerson2024']),
   strengthBreak: r('strength', 'own', 'review', ['bosquet2013', 'halonen2024', 'spiering2021', 'androulakis2020']),
@@ -106,6 +112,8 @@ export const RULES = {
   weekGrowth: r('aerobic', 'own', 'study', ['buist2008', 'nielsen2014', 'soligard2016']),
   spike: r('aerobic', 'finding', 'study', ['frandsen2025']),
   aerobicGrowth: r('aerobic', 'own', 'review', ['milanovic2015', 'bacon2013', 'montero2017']),
+  distance: r('aerobic', 'own', 'review', ['haugen2021', 'doherty2020', 'fokkema2020', 'muniz2025', 'kenneally2018'], '1.1.0'),
+  racePace: r('aerobic', 'own', 'review', ['kenneally2018', 'riegel1981', 'vickers2016'], '1.1.0'),
   taper: r('aerobic', 'finding', 'review', ['bosquet2007']),
   aerobicBreak: r('aerobic', 'own', 'review', ['mujika2000', 'spiering2021']),
   liftWindow: r('recovery', 'finding', 'study', ['moran2017', 'vieira2022', 'thomas2018', 'pareja2019', 'belcher2019', 'damas2016']),
@@ -118,6 +126,8 @@ export const RULES = {
   hardDays: r('schedule', 'own', 'own', ['soligard2016', 'seiler2010']),
   matchDays: r('schedule', 'own', 'review', ['silva2018']),
   range: r('general', 'own', 'study', ['hubal2005', 'atkinson2015', 'montero2017']),
+  target: r('general', 'own', 'study', ['steele2023', 'hubal2005', 'milanovic2015'], '1.1.0'),
+  sessionTime: r('general', 'own', 'review', ['iversen2021'], '1.1.0'),
   notUsed: r('general', 'own', 'review', ['marchal2025', 'hellard2006', 'impellizzeri2020']),
 } satisfies Record<string, Rule>;
 export type RuleId = keyof typeof RULES;

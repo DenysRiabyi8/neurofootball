@@ -15,12 +15,15 @@ import { Days, DecimalField, WeightField } from '@/strength/ui/parts';
 import { useS } from '@/strength/ui/useStrength';
 import { uid } from '@/utils/date';
 import { buildPlan, forecast } from '../core/engine';
+import { distanceOf, raceNow } from '../core/aerobic';
+import { raceSeconds } from '../core/models';
 import { regionOf } from '../core/recovery';
-import { ACTIVITIES, type Activity, type AerobicGoal, type AerobicTrack, type Cycle, CYCLES, type Effort, type Level, LEVELS, type PgSettings, type StrengthGoal, type StrengthTrack, type Track } from '../core/types';
+import { ACTIVITIES, type Activity, type AerobicGoal, type AerobicTrack, type Cycle, CYCLES, type Effort, type Level, LEVELS, type Muscle, MUSCLES, type PgSettings, type StrengthGoal, type StrengthTrack, TIMES, type Track } from '../core/types';
 import { checkEffort, checkEfforts, checkHeart, checkStrength, checkVolume, farEffort, type InputProblem, parseNumber, parseTime, within } from '../core/validate';
 import { addAerobicResult, addStrengthResult, addTrack, updateTrack } from '../service';
 import { answered, type Health, HealthQuestions, risky, Select, TextField } from '../ui/parts';
-import { useShow } from '../ui/show';
+import { clock, HALF, MARATHON, useShow } from '../ui/show';
+import { TargetCard } from '../ui/Target';
 import { LOADED, useBack, useP, useProgression } from '../ui/useProgression';
 
 const WEEK: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
@@ -60,23 +63,30 @@ function Preview({ track, settings }: { track: Track; settings: PgSettings }) {
   const later = useDeferredValue(track);
   const result = useMemo(() => {
     const tracks = [...input.tracks.filter((t) => t.id !== later.id && !(t.kind === 'aerobic' && later.kind === 'aerobic')), later];
-    const x = { ...input, tracks, settings: { ...settings, ...(!input.tracks.length && { start: input.today }) } };
+    // The records made before a change of the goal keep their meaning, as after saving
+    const was = input.tracks.find((t) => t.id === later.id);
+    const changes = was ? [...input.changes, { id: 'preview', at: input.now, day: input.today, type: 'edit' as const, trackId: was.id, was }] : input.changes;
+    const x = { ...input, tracks, changes, settings: { ...settings, ...(!input.tracks.length && { start: input.today }) } };
     const plan = buildPlan(x);
     const day = plan.days.find((d) => d.aerobic?.trackId === later.id || d.strength.some((s) => s.trackId === later.id));
-    return { day, end: forecast(x, plan.world, later).at(-1), now: forecast(x, plan.world, later)[0] };
+    return { x, plan, day, end: forecast(x, plan.world, later).at(-1), now: forecast(x, plan.world, later)[0] };
   }, [input, later, settings]);
-  const { day, end, now } = result;
+  const { x, plan, day, end, now } = result;
   const lift = day?.strength.find((s) => s.trackId === later.id)?.dose;
-  const value = (v: number) => (later.kind === 'strength' ? `${show.kg(Math.round(v))} ${p.units.kg}` : show.rate(later.activity, v));
+  // Before a race its time says more than a pace
+  const metres = later.kind === 'aerobic' && raceNow(later, plan.world.aerobic[later.id]?.anchor) ? later.raceMetres : null;
+  const time = (v: number) => clock(Math.round(raceSeconds(v, metres!)));
+  const value = (v: number) => (later.kind === 'strength' ? `${show.kg(Math.round(v))} ${p.units.kg}` : metres ? time(v) : show.rate(later.activity, v));
   return (
     <Section title={p.form.preview}>
       <div className="rounded-[26px] bg-surface p-5">
         <Facts rows={[
           ...(day ? [[p.form.first, lift && later.kind === 'strength' ? show.lift(later, lift) : day.aerobic ? `${p.types[day.aerobic.dose.type]}, ${show.run(day.aerobic.dose)}` : '', f.day(day.day)] as [string, string, string]] : []),
-          ...(now ? [[later.kind === 'strength' ? p.track.max : p.track.anchor, value(now.value)] as [string, string]] : []),
-          ...(end && later.goal !== 'maintain' ? [[p.form.forecast(p.weeks(settings.weeks)), later.kind === 'strength' ? `${show.kg(Math.round(end.low))}–${value(end.high)}` : show.range(later.activity, [end.low, end.high])] as [string, string]] : []),
+          ...(now ? [[later.kind === 'strength' ? p.track.max : metres ? `${show.race(metres)}, ${p.track.now.toLowerCase()}` : p.track.anchor, value(now.value)] as [string, string]] : []),
+          ...(end && later.goal !== 'maintain' ? [[p.form.forecast(p.weeks(settings.weeks)), later.kind === 'strength' ? `${show.kg(Math.round(end.low))}–${value(end.high)}` : metres ? `${time(end.high)}–${time(end.low)}` : show.range(later.activity, [end.low, end.high])] as [string, string]] : []),
         ]} />
       </div>
+      <TargetCard x={x} plan={plan} track={later} />
       {end && later.goal !== 'maintain' && <p className="mt-2 text-[14px] leading-relaxed text-muted">{p.form.limit}</p>}
     </Section>
   );
@@ -123,6 +133,16 @@ function Term({ term }: { term: ReturnType<typeof useTerm> }) {
     </Section>
   );
 }
+/** One limit for every session of the plan. */
+export function SessionTime({ value, onChange, long }: { value: number | null; onChange: (v: number | null) => void; long?: boolean }) {
+  const x = useP().form;
+  return (
+    <Section title={x.time0}>
+      <Segmented label={x.time0} value={value ?? 0} onChange={(n) => onChange(n || null)} options={[...TIMES.map((n) => ({ value: n as number, label: String(n) })), { value: 0, label: x.noLimit }]} />
+      <p className="mt-2 text-[14px] leading-relaxed text-muted">{x.timeNote}{long && value !== null && ` ${x.timeLong}`}</p>
+    </Section>
+  );
+}
 function useSteps(whole: boolean, problems: (InputProblem | null)[], fail: (p: InputProblem) => void) {
   const [step, setStep] = useState(0);
   const last = whole || step === STEPS - 1;
@@ -164,7 +184,8 @@ export function StrengthForm({ id }: { id?: string }) {
   const free = LOADED.filter((e) => !taken.includes(e));
   const [exercise, setExercise] = useState<ExerciseId | 'own'>(old ? old.exerciseId ?? 'own' : free[0] ?? 'own');
   const [name, setName] = useState(old?.name ?? '');
-  const [region, setRegion] = useState(old?.region ?? 'legs');
+  const [muscle, setMuscle] = useState<Muscle>(old?.muscle ?? 'front');
+  const [target, setTarget] = useState(old?.target ? String(old.target) : '');
   const [kind, setKind] = useState(old?.load ?? 'bar');
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('5');
@@ -177,6 +198,7 @@ export function StrengthForm({ id }: { id?: string }) {
   const [step, setStep] = useState(old?.step ?? raw.strProfile?.step ?? 2.5);
   const [body, setBody] = useState(input.settings.bodyMass ? String(input.settings.bodyMass) : '');
   const [days, setDays] = useState(input.settings.days);
+  const [time, setTime] = useState(input.settings.sessionMinutes ?? null);
   if (id && !old) return <NotFound />;
 
   const load = exercise === 'own' ? kind : (EXERCISES[exercise].load as StrengthTrack['load']);
@@ -189,13 +211,16 @@ export function StrengthForm({ id }: { id?: string }) {
       : old ? null
         : !weight.trim() || !reps.trim() ? 'required'
           : checkStrength({ load: result.load, reps: result.reps, rir, max: tested }, load === 'belt') ?? (!within('sets', result.sets) || !Number.isInteger(result.reps) || (load === 'belt' && mass === null) || (mass !== null && !within('bodyMass', mass)) ? 'range' : null);
-  const problem = badResult ?? noDays;
-  const steps = useSteps(!!old, [badResult, null, noDays], fail);
+  const wanted = goal === 'maintain' ? null : number(target);
+  const badTarget: InputProblem | null = wanted !== null && !within('max', wanted) ? 'range' : null;
+  const problem = badResult ?? badTarget ?? noDays;
+  const steps = useSteps(!!old, [badResult, badTarget, noDays], fail);
   const track: StrengthTrack = {
-    id: old?.id ?? newId, kind: 'strength', createdAt: old?.createdAt ?? createdAt, exerciseId: exercise === 'own' ? null : exercise, name: exercise === 'own' ? name.trim() : '', region: exercise === 'own' ? region : regionOf(exercise),
-    load, level, goal, perWeek, step, result: old?.result ?? result, max: old ? old.max : tested,
+    id: old?.id ?? newId, kind: 'strength', createdAt: old?.createdAt ?? createdAt, exerciseId: exercise === 'own' ? null : exercise, name: exercise === 'own' ? name.trim() : '', 
+    region: exercise !== 'own' ? regionOf(exercise) : old && !old.muscle ? old.region : muscle === 'push' || muscle === 'pull' ? 'upper' : 'legs', ...(exercise === 'own' && (!old || old.muscle) && { muscle }),
+    load, level, goal, perWeek, step, result: old?.result ?? result, max: old ? old.max : tested, target: wanted,
   };
-  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), days, bodyMass: mass && within('bodyMass', mass) ? mass : input.settings.bodyMass };
+  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), days, sessionMinutes: time, bodyMass: mass && within('bodyMass', mass) ? mass : input.settings.bodyMass };
   const submit = () => save(problem, async () => {
     if (old) {
       await updateTrack(db, track);
@@ -216,7 +241,7 @@ export function StrengthForm({ id }: { id?: string }) {
           {exercise === 'own' && (
             <>
               <TextField label={x.name} value={name} onChange={setName} />
-              <Segmented label={x.region} value={region} onChange={setRegion} options={(['legs', 'upper'] as const).map((r) => ({ value: r, label: p.regions[r] }))} />
+              <Select label={x.region} value={muscle} onChange={(v) => setMuscle(v as Muscle)}>{MUSCLES.map((m) => <option key={m} value={m}>{p.muscles[m]}</option>)}</Select>
               <Select label={x.loadType} value={kind} onChange={(v) => setKind(v as typeof kind)}>{(['bar', 'hand', 'belt'] as const).map((k) => <option key={k} value={k}>{x.loads[k]}</option>)}</Select>
             </>
           )}
@@ -231,7 +256,9 @@ export function StrengthForm({ id }: { id?: string }) {
       )}
       {steps.on(1) && (
         <>
-          <Section title={x.goal}><Goals value={goal} names={p.strengthGoals} onChange={setGoal} /></Section>
+          <Section title={x.goal}><Goals value={goal} names={p.strengthGoals} onChange={setGoal} />
+            {goal !== 'maintain' && <div className="mt-4"><DecimalField label={x.target} value={target} onChange={setTarget} /><p className="mt-2 text-[14px] leading-relaxed text-muted">{x.targetNote}</p></div>}
+          </Section>
           <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
         </>
       )}
@@ -240,6 +267,7 @@ export function StrengthForm({ id }: { id?: string }) {
           {!old && <Term term={term} />}
           <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
           <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
+          {!old && <SessionTime value={time} onChange={setTime} />}
         </>
       )}
       {steps.on(0) && (
@@ -285,6 +313,26 @@ function EffortFields({ activity, value, onChange }: { activity: Activity; value
   );
 }
 
+/** Usual races of each sport, metres. */
+const RACES: Partial<Record<Activity, number[]>> = { run: [800, 1500, 5000, 10_000, HALF, MARATHON], row: [2000, 5000, 6000], swim: [400, 1500, 5000] };
+function RacePicker({ activity, value, onChange }: { activity: Activity; value: string; onChange: (v: string) => void }) {
+  const x = useP().form;
+  const show = useShow();
+  const list = RACES[activity] ?? [];
+  const [other, setOther] = useState(!list.includes(Number(value)));
+  return (
+    <div className="mt-5">
+      {!!list.length && (
+        <div role="radiogroup" aria-label={x.race} className="grid grid-cols-[repeat(auto-fit,minmax(98px,1fr))] gap-2">
+          {list.map((m) => <Choice key={m} on={!other && Number(value) === m} onClick={() => { setOther(false); onChange(String(m)); }} className="text-[15px]!">{show.race(m)}</Choice>)}
+          <Choice on={other} onClick={() => { setOther(true); onChange(''); }} className="text-[15px]!">{x.otherDistance}</Choice>
+        </div>
+      )}
+      {(other || !list.length) && <div className="mt-3"><NumberField label={x.race} value={value} max={6} onChange={onChange} /></div>}
+    </div>
+  );
+}
+
 export function AerobicForm({ id }: { id?: string }) {
   const p = useP();
   const x = p.form;
@@ -311,6 +359,8 @@ export function AerobicForm({ id }: { id?: string }) {
   const [week, setWeek] = useState('90');
   const [longest, setLongest] = useState('40');
   const [race, setRace] = useState(old?.raceMetres ? String(old.raceMetres) : '10000');
+  const [target, setTarget] = useState(old?.target ? clock(old.target) : '');
+  const [time, setTime] = useState(input.settings.sessionMinutes ?? null);
   const [mas, setMas] = useState(text(fitness.mas));
   const [vo2, setVo2] = useState('');
   const [heart, setHeart] = useState({ hrRest: text(input.settings.hrRest), hrThreshold: text(input.settings.hrThreshold), hrMax: text(input.settings.hrMax) });
@@ -328,19 +378,23 @@ export function AerobicForm({ id }: { id?: string }) {
   const distance = goal === 'race' ? number(race) : null;
   const volume = { weekMinutes: number(week) ?? NaN, longest: number(longest) ?? NaN };
   const noDays: InputProblem | null = days.length < perWeek ? 'days' : null;
-  const badRace: InputProblem | null = goal === 'race' && !(distance && distance >= 800 && distance <= 100_000) ? 'range' : null;
+  const badRace: InputProblem | null = goal === 'race' && !(distance && distance >= (activity === 'swim' ? 200 : 800) && distance <= 100_000) ? 'range' : null;
+  const timed = goal === 'race' && activity !== 'bike' && !byFeel && (!old || old.efforts.length > 0 || !!old.mas || !!old.vo2max);
+  const wanted = timed && target.trim() ? parseTime(target) : null;
+  const badTarget: InputProblem | null = !timed || !target.trim() || badRace ? null : wanted ? checkEffort(activity, { seconds: wanted, metres: distance! }) : 'duration';
   const badResult: InputProblem | null = checkHeart(hr) ?? (old ? null
         : parsed.length !== efforts.length ? 'required'
           : !byFeel && !efforts.length && !masNow && !vo2Now ? 'required'
             : checkEfforts(activity, efforts) ?? ((masNow !== null && !within('mas', masNow)) || (vo2Now !== null && !within('vo2max', vo2Now)) ? 'range' : checkVolume(volume.weekMinutes, volume.longest)));
-  const problem = badResult ?? badRace ?? noDays;
-  const steps = useSteps(!!old, [badResult, badRace, noDays], fail);
+  const problem = badResult ?? badRace ?? badTarget ?? noDays;
+  const steps = useSteps(!!old, [badResult, badRace ?? badTarget, noDays], fail);
   const track: AerobicTrack = {
-    id: old?.id ?? newId, kind: 'aerobic', createdAt: old?.createdAt ?? createdAt, activity, level, goal, perWeek, raceMetres: distance,
+    id: old?.id ?? newId, kind: 'aerobic', createdAt: old?.createdAt ?? createdAt, activity, level, goal, perWeek, raceMetres: distance, target: wanted,
     // The smallest week the plan can work with
     ...(old ? { efforts: old.efforts, mas: old.mas, vo2max: old.vo2max, weekMinutes: old.weekMinutes, longest: old.longest } : { efforts, mas: masNow, vo2max: vo2Now, weekMinutes: Math.max(volume.weekMinutes || 0, perWeek * 15), longest: Math.max(volume.longest || 0, 15) }),
   };
-  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), ...hr, days };
+  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), ...hr, days, sessionMinutes: time };
+  const long = ['half', 'marathon'].includes(distanceOf(track) ?? '');
   const submit = () => save(problem, async () => {
     if (old) {
       await updateTrack(db, track);
@@ -355,7 +409,7 @@ export function AerobicForm({ id }: { id?: string }) {
       {!old && steps.on(0) && (
         <div className="mt-5 space-y-5">
           {current && <Note tone="warn">{x.replace}</Note>}
-          <Select label={x.activity} value={activity} onChange={(v) => { setActivity(v as Activity); setFirst(EMPTY); setSecond(EMPTY); }}>{ACTIVITIES.map((k) => <option key={k} value={k}>{p.activities[k]}</option>)}</Select>
+          <Select label={x.activity} value={activity} onChange={(v) => { setActivity(v as Activity); setFirst(EMPTY); setSecond(EMPTY); setTarget(''); setRace(String(RACES[v as Activity]?.[1] ?? 10_000)); }}>{ACTIVITIES.map((k) => <option key={k} value={k}>{p.activities[k]}</option>)}</Select>
           {!byFeel && <><p className="leading-relaxed text-muted">{x.resultAerobic}</p><EffortFields activity={activity} value={first} onChange={setFirst} /></>}
           {efforts.some(farEffort) && efforts.length === 1 && <Note>{x.far}</Note>}
           {activity !== 'other' && <Choice on={without} onClick={() => setWithout(!without)} className="w-full text-[16px]!">{x.noResult}</Choice>}
@@ -367,7 +421,8 @@ export function AerobicForm({ id }: { id?: string }) {
         <>
           <Section title={x.goal}>
             <Goals value={goal} names={p.aerobicGoals} onChange={setGoal} />
-            {goal === 'race' && <div className="mt-4"><NumberField label={x.race} value={race} max={6} onChange={setRace} /></div>}
+            {goal === 'race' && <RacePicker key={activity} activity={activity} value={race} onChange={(v) => { setRace(v); setTarget(''); clear(); }} />}
+            {timed && <div className="mt-4"><TextField label={x.targetTime} hint={x.timeHint} value={target} max={8} numeric onChange={setTarget} /><p className="mt-2 text-[14px] leading-relaxed text-muted">{x.targetNote}</p></div>}
           </Section>
           <Section title={x.level}><LevelPicker value={level} onChange={setLevel} /></Section>
         </>
@@ -377,6 +432,7 @@ export function AerobicForm({ id }: { id?: string }) {
           {!old && <Term term={term} />}
           <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3, 4, 5, 6] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
           <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
+          {!old && <SessionTime value={time} onChange={setTime} long={long} />}
         </>
       )}
       {steps.on(0) && (

@@ -5,11 +5,16 @@ import type { StrengthLog, StrengthPlan } from '@/strength/core/types';
 export type { Scale5, Symptom, Weekday };
 
 /** Version of the rules. Saved with every decision, so an old decision can be explained later. */
-export const ALGORITHM = '1.0.0';
+export const ALGORITHM = '1.1.0';
 
 export const LEVELS = ['new', 'some', 'trained', 'high'] as const;
 export type Level = (typeof LEVELS)[number];
 export type Region = 'legs' | 'upper';
+/** Exercises of one group share the weekly sets. */
+export const MUSCLES = ['front', 'rear', 'calf', 'push', 'pull'] as const;
+export type Muscle = (typeof MUSCLES)[number];
+/** Choices for the length of one training. */
+export const TIMES = [30, 45, 60] as const;
 export type System = Region | 'cardio';
 export type Priority = 'strength' | 'both' | 'aerobic';
 export const CYCLES = [4, 8, 12, 24, 52] as const;
@@ -30,6 +35,8 @@ export interface PgSettings {
   hrRest: number | null;
   hrMax: number | null;
   hrThreshold: number | null;
+  /** Longest training that fits into the day, minutes. Missing or null: no limit. */
+  sessionMinutes?: number | null;
   updatedAt: number;
 }
 
@@ -49,6 +56,8 @@ export interface StrengthTrack {
   /** Own exercise, when it is not in the library. */
   name: string;
   region: Region;
+  /** Own exercise only: the library knows the muscles of the others. */
+  muscle?: Muscle;
   /** 'belt' adds the load to body mass. */
   load: 'bar' | 'hand' | 'belt';
   level: Level;
@@ -59,6 +68,8 @@ export interface StrengthTrack {
   result: StrengthResult & { sets: number };
   /** Tested one-repetition maximum, kg on the bar. */
   max: number | null;
+  /** Wanted maximum for one repetition, kg. It never changes the loads. */
+  target?: number | null;
 }
 
 export const ACTIVITIES = ['run', 'bike', 'row', 'swim', 'other'] as const;
@@ -84,11 +95,13 @@ export interface AerobicTrack {
   /** Longest session of the last 30 days, minutes. */
   longest: number;
   raceMetres: number | null;
+  /** Wanted time for the race, seconds. It never changes the paces. */
+  target?: number | null;
 }
 export type Track = StrengthTrack | AerobicTrack;
 
 export type StrengthVariant = 'base' | 'heavy' | 'medium' | 'volume' | 'fast';
-export const RUN_TYPES = ['easy', 'long', 'tempo', 'vo2', 'short', 'check'] as const;
+export const RUN_TYPES = ['easy', 'long', 'tempo', 'vo2', 'short', 'pace', 'check'] as const;
 export type AerobicType = (typeof RUN_TYPES)[number];
 
 export interface StrengthDose {
@@ -104,6 +117,8 @@ export interface StrengthDose {
   /** Kilograms times repetitions, without body mass. */
   volume: number;
   light: boolean;
+  /** Sets were removed to fit into the time of one training. */
+  tight?: boolean;
 }
 export interface AerobicDose {
   type: AerobicType;
@@ -178,6 +193,8 @@ export interface PgDaily {
 export type PgChange = { id: string; at: number; day: string } & (
   | { type: 'strengthResult'; trackId: string; result: StrengthResult }
   | { type: 'aerobicResult'; trackId: string; effort: Effort }
+  /** The goal as it was before a change. Older records are judged by it. */
+  | { type: 'edit'; trackId: string; was: Track }
   /** Own numbers for the next session of one track. Valid until that session is logged. */
   | { type: 'manual'; trackId: string; load?: number; sets?: number; reps?: number; minutes?: number }
   | { type: 'move'; from: string; to: string; kind: 'strength' | 'aerobic' }
@@ -203,7 +220,7 @@ export interface Decision {
 export type Flag = 'wellness' | 'performance' | 'effort' | 'hrRest' | 'hrv';
 
 export type SessionNote =
-  | 'recovery' | 'match' | 'team' | 'sameDay' | 'otherPlan' | 'dropped' | 'hardLimit' | 'deload' | 'afterBreak' | 'manual' | 'moved' | 'check' | 'taper';
+  | 'recovery' | 'match' | 'team' | 'sameDay' | 'otherPlan' | 'dropped' | 'hardLimit' | 'deload' | 'afterBreak' | 'manual' | 'moved' | 'check' | 'taper' | 'time';
 export interface PlannedDay {
   /** `strength-3` is the fourth strength session of the plan. */
   key: string;

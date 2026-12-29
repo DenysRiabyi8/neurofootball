@@ -1,7 +1,8 @@
 import { daysBetween } from '@/aerobic/core/days';
+import { EXERCISES } from '@/strength/core/exercises';
 import { roundLoad } from '@/strength/core/formulas';
 import { blend, clamp, type Estimate, maxFrom, observationError, repsWith, round, shareAt, trend } from './models';
-import type { Decision, Level, PgSettings, Reason, SetLog, StrengthDose, StrengthEntry, StrengthGoal, StrengthTrack, StrengthVariant } from './types';
+import type { Decision, Level, Muscle, PgSettings, Reason, SetLog, StrengthDose, StrengthEntry, StrengthGoal, StrengthTrack, StrengthVariant, Track } from './types';
 
 interface Scheme { variant: StrengthVariant; sets: number; range: [number, number]; rir: number; rest: number; /** Fixed share of the maximum for fast work. */ share?: number }
 const s = (variant: StrengthVariant, sets: number, from: number, to: number, rir: number, rest: number, share?: number): Scheme => ({ variant, sets, range: [from, to], rir, rest, ...(share && { share }) });
@@ -30,8 +31,20 @@ const SCHEMES: Record<StrengthGoal, Record<Level, Scheme[]>> = {
     new: [s('base', 2, 6, 8, 3, 150)], some: [s('medium', 2, 4, 6, 2, 180)], trained: [s('medium', 2, 4, 6, 2, 180)], high: [s('medium', 3, 3, 5, 2, 180)],
   },
 };
-/** Hard sets of one lift a week. Gains keep growing slower and slower, so more is not planned (Pelland 2026). */
+/** Hard sets of one muscle group a week. Gains keep growing slower and slower, so more is not planned (Pelland 2026). */
 export const WEEK_SETS: Record<Level, number> = { new: 9, some: 12, trained: 14, high: 16 };
+const GROUP: Partial<Record<string, Muscle>> = { squat: 'front', single: 'front', hinge: 'rear', thrust: 'rear', ham: 'rear', calf: 'calf', push: 'push', pull: 'pull' };
+export const muscleOf = (t: StrengthTrack): Muscle | null => (t.exerciseId ? GROUP[EXERCISES[t.exerciseId].slots[0] ?? ''] : t.muscle) ?? null;
+/** Lifts that load the same muscles, the lift itself included. */
+export const partners = (t: StrengthTrack, tracks: Track[]) => {
+  const own = muscleOf(t);
+  return tracks.filter((y): y is StrengthTrack => y.kind === 'strength' && (y.id === t.id || (own !== null && muscleOf(y) === own)));
+};
+/** Sets of one session when several lifts share the weekly limit of a muscle group. Null: the lift has the limit for itself. */
+export function shareOf(t: StrengthTrack, tracks: Track[]): number | null {
+  const same = partners(t, tracks);
+  return same.length < 2 ? null : Math.max(1, Math.floor(WEEK_SETS[t.level] / same.reduce((sum, y) => sum + y.perWeek, 0)));
+}
 /** One raise never exceeds this share. ACSM 2009 gives 2 to 10%. */
 export const JUMP = 0.05;
 /** Without a recent session the capacity is not trusted: 5% less for every two weeks after the third (as in the strength section). */
@@ -81,6 +94,12 @@ export function newStrengthResult(state: StrengthState, t: StrengthTrack, p: Pic
   return { ...state, max, slots: {}, retest: false, stopped: false, changed: state.n, seen: [] };
 }
 
+/** Another goal or level. The strength that was found stays, the kinds of sessions start again from it. */
+export function editStrength(state: StrengthState, was: StrengthTrack, now: StrengthTrack): StrengthState {
+  if (was.goal === now.goal && was.level === now.level) return state;
+  return { ...state, slots: {}, extra: 0, changed: state.n, seen: [], retest: false };
+}
+
 /** The heaviest weight that still leaves the planned reserve at the lower end of the range. */
 function firstLoad(max: number, own: number, scheme: Scheme, rir: number, step: number): Slot {
   const at = (load: number) => repsWith(max, load + own) - rir;
@@ -96,7 +115,7 @@ export const keptAfter = (last: string | null, day: string) => {
   return gap <= BREAK_FREE ? 1 : Math.max(0.8, 1 - 0.05 * Math.ceil((gap - BREAK_FREE) / 14));
 };
 
-export function strengthDose(t: StrengthTrack, state: StrengthState, p: Pick<PgSettings, 'bodyMass' | 'youth'>, day: string, easy = false): StrengthDose {
+export function strengthDose(t: StrengthTrack, state: StrengthState, p: Pick<PgSettings, 'bodyMass' | 'youth'>, day: string, easy = false, room: number | null = null): StrengthDose {
   const scheme = schemeAt(t, state.n);
   const own = body(t, p.bodyMass);
   const rir = reserve(scheme, p.youth);
@@ -105,16 +124,31 @@ export function strengthDose(t: StrengthTrack, state: StrengthState, p: Pick<PgS
   const light = easy || state.light > 0;
   const share = (light ? 0.9 : 1) * kept;
   const load = share < 1 ? roundLoad(Math.max(0, (slot.load + own) * share - own), t.step) : slot.load;
-  const perWeek = clamp(scheme.sets + state.extra, 1, Math.max(scheme.sets, Math.floor(WEEK_SETS[t.level] / t.perWeek)));
-  const sets = light ? Math.max(1, Math.round(perWeek / 2)) : kept < 1 ? Math.max(1, perWeek - 1) : perWeek;
+  const full = clamp(scheme.sets + state.extra, 1, room ?? Math.max(scheme.sets, Math.floor(WEEK_SETS[t.level] / t.perWeek)));
+  const sets = light ? Math.max(1, Math.round(full / 2)) : kept < 1 ? Math.max(1, full - 1) : full;
   const reps = light && !scheme.share ? Math.min(slot.reps, scheme.range[0]) : slot.reps;
   return { variant: scheme.variant, load, sets, reps, range: scheme.range, rir: light ? rir + 2 : rir, pct: round((load + own) / state.max.value, 2), rest: scheme.rest, volume: round(load * sets * reps), light };
+}
+
+/** Minutes of one strength training: warm-up, lighter sets, work, rest and changing the equipment. Our own estimate. */
+export const strengthMinutes = (doses: Pick<StrengthDose, 'sets' | 'reps' | 'rest'>[]) => Math.round(5 + doses.reduce((sum, d) => sum + 4 + (d.sets * d.reps * 4 + (d.sets - 1) * d.rest) / 60, 0));
+/** Removes sets, one by one from the longest exercise, until the training fits. The rest between sets stays: heavy work needs it. */
+export function fitTime(doses: StrengthDose[], minutes: number | null | undefined): StrengthDose[] {
+  const list = [...doses];
+  while (minutes && strengthMinutes(list) > minutes) {
+    const most = Math.max(...list.map((d) => d.sets));
+    if (most < 2) break;
+    const at = list.map((d) => d.sets).lastIndexOf(most);
+    const d = list[at]!;
+    list[at] = { ...d, sets: most - 1, volume: round(d.load * (most - 1) * d.reps), tight: true };
+  }
+  return list;
 }
 
 /** Repetitions to failure expected with a weight, corrected by what this kind of session showed last time. */
 const expected = (state: StrengthState, load: number, own: number, bias: number) => repsWith(state.max.value * bias, load + own);
 
-export interface StrengthGate { tired: boolean; symptoms: boolean; day: string }
+export interface StrengthGate { tired: boolean; symptoms: boolean; day: string; /** Sets of one session allowed by `shareOf`. */ room?: number | null }
 /** One finished exercise: the new state and the reason for it. */
 export function afterStrength(t: StrengthTrack, state: StrengthState, dose: StrengthDose, log: Pick<StrengthEntry, 'sets' | 'pain' | 'velocity'>, p: Pick<PgSettings, 'bodyMass' | 'youth'>, gate: StrengthGate): { state: StrengthState; decision: Decision } {
   const scheme = schemesOf(t).find((x) => x.variant === dose.variant) ?? schemeAt(t, state.n);
@@ -249,7 +283,7 @@ export function afterStrength(t: StrengthTrack, state: StrengthState, dose: Stre
     }
     if (change > 0.002 || r.decision.action === 'up' || state.retest) return r;
     next.changed = next.n;
-    const room = scheme.sets + next.extra + 1 <= Math.floor(WEEK_SETS[t.level] / t.perWeek);
+    const room = !dose.tight && scheme.sets + next.extra + 1 <= (gate.room ?? Math.floor(WEEK_SETS[t.level] / t.perWeek));
     if (next.extra < 2 && room) {
       next.extra += 1;
       return result('moreVolume', ['stall'], 'sets', scheme.sets + next.extra - 1, scheme.sets + next.extra);

@@ -79,6 +79,9 @@ export const raceSeconds = (anchor: number, metres: number) => {
   return (metres / (v * ANCHOR_SEC ** -FADE)) ** (1 / (1 + FADE));
 };
 
+/** The anchor a person needs to cover the distance in this time. */
+export const anchorForRace = (metres: number, seconds: number) => anchorFrom((metres / seconds) * 3.6, seconds);
+
 /** Two or three efforts of 2 to 20 minutes give a straight line: distance = D' + CS * time. */
 export const CRITICAL_RANGE = [120, 1200] as const;
 export function critical(efforts: Effort[]) {

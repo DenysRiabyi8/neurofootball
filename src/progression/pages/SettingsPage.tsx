@@ -11,7 +11,7 @@ import { CYCLES, type PgSettings } from '../core/types';
 import { checkHeart, parseNumber, within } from '../core/validate';
 import { saveSettings, startCycle } from '../service';
 import { useP, useProgression } from '../ui/useProgression';
-import { HeartFields } from './Forms';
+import { HeartFields, SessionTime } from './Forms';
 
 export function SettingsPage() {
   const p = useP();
@@ -44,6 +44,7 @@ export function SettingsPage() {
       <Section title={x.cycle} className="mt-5"><Segmented label={x.cycle} value={s.weeks} onChange={(weeks) => setS({ ...s, weeks })} options={CYCLES.map((n) => ({ value: n, label: String(n) }))} /><p className="mt-2 text-[14px] text-muted">{p.weeks(s.weeks)}</p></Section>
       <Section title={x.priority}><Segmented label={x.priority} value={s.priority} onChange={(priority) => setS({ ...s, priority })} options={(['strength', 'both', 'aerobic'] as const).map((v) => ({ value: v, label: x.priorities[v] }))} /></Section>
       <Section title={p.form.days}><Days label={p.form.days} value={s.days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={[1, 2, 3, 4, 5, 6, 0] as Weekday[]} onChange={(days) => setS({ ...s, days })} /></Section>
+      <SessionTime value={s.sessionMinutes ?? null} onChange={(sessionMinutes) => setS({ ...s, sessionMinutes })} />
       <div className="mt-5"><Toggle checked={s.double} onChange={(double) => setS({ ...s, double })} label={x.double} note={x.doubleNote} /><Toggle checked={s.youth} onChange={(youth) => setS({ ...s, youth })} label={x.youth} note={p.form.youth} /></div>
       <Section title={x.heart}><HeartFields value={heart} onChange={setHeart} /><div className="mt-4"><DecimalField label={p.form.bodyMass} value={body} onChange={setBody} /></div></Section>
       <div className="mt-6 border-t border-line"><RowLink href="/aerobic/setup" icon={<CalendarDays size={24} />} title={x.calendar} note={x.calendarNote} /></div>

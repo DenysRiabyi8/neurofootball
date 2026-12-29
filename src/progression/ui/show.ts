@@ -8,6 +8,8 @@ import { useP } from './useProgression';
 
 /** Metres that the pace of each sport is counted for. */
 const PER: Partial<Record<Activity, number>> = { run: 1000, row: 500, swim: 100 };
+export const HALF = 21_098;
+export const MARATHON = 42_195;
 export const paceToSpeed = (activity: Activity, seconds: number) => ((PER[activity] ?? 1000) / 1000 / seconds) * 3600;
 export const clock = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}:${mmss((sec % 3600) * 1000).padStart(5, '0')}` : mmss(sec * 1000));
 
@@ -30,6 +32,8 @@ export function useShow() {
   const sets = (d: StrengthDose) => p.setsOf(d.sets, d.reps);
   const run = (d: AerobicDose) => (d.work ? work(d.work) : `${d.minutes} ${p.units.min}`);
   const distance = (m: number) => (m >= 1000 ? `${f.num(m / 1000)} ${p.units.km}` : `${m} ${p.units.m}`);
+  /** Two distances are known by their names. */
+  const race = (m: number) => (m === HALF ? p.races.half : m === MARATHON ? p.races.marathon : distance(m));
   const changed = (d: Decision, t: Track | undefined) => {
     if (d.from === null || d.to === null || d.what === 'none') return null;
     if (d.what === 'level') return p.changed.level(d.to > d.from);
@@ -37,5 +41,5 @@ export function useShow() {
     return p.changed[d.what](t?.kind === 'strength' && d.what === 'load' ? kg(d.from) : f.num(d.from), f.num(d.to));
   };
   const warm = (t: StrengthTrack, d: StrengthDose) => ([[0.5, 5], [0.7, 3], [0.85, 2]] as const).map(([k, n]) => [roundLoad(d.load * k, t.step), n] as const).filter(([l], i, all) => l > 0 && l !== all[i - 1]?.[0]).map(([l, n]) => `${kg(l)} × ${n}`).join(', ');
-  return { rate, range, load, work, lift, sets, run, distance, changed, warm, rest: restLabel, kg };
+  return { rate, range, load, work, lift, sets, run, distance, race, changed, warm, rest: restLabel, kg };
 }

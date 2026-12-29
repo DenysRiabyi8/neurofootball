@@ -25,19 +25,20 @@ export function useWhy() {
     if (!t) return '';
     if (s.notes.includes('manual')) return p.notes.manual;
     const last = s.exact ? lastDecision(input, s, trackId) : null;
+    const time = s.notes.includes('time') ? ` ${p.notes.time}` : '';
     const told = last ? `${last.reasons.map((r) => p.reasons[r]).join(' ')} ` : '';
     const lift = s.strength.find((e) => e.trackId === trackId)?.dose;
     if (t.kind === 'strength' && lift) {
       const max = show.load(t, Math.round(barMax(t, plan.world.strength[trackId]!, input.settings)));
       const own = lift.variant === 'fast' ? w.fast(max) : w.lift(max, show.load(t, lift.load), p.reps(lift.reps), lift.rir);
-      return `${told}${own}${s.notes.includes('check') && lift.variant !== 'fast' ? ` ${p.session.checkStrength}` : ''}`;
+      return `${told}${own}${s.notes.includes('check') && lift.variant !== 'fast' ? ` ${p.session.checkStrength}` : ''}${lift.tight ? time : ''}`;
     }
     const run = s.aerobic?.dose;
     const anchor = plan.world.aerobic[trackId]?.anchor;
     if (t.kind !== 'aerobic' || !run) return '';
     if (run.type === 'check') return p.session.checkText;
     const pace = anchor ? w.pace[run.type](show.rate(t.activity, anchor.value)) : w.byFeel(...run.rpe);
-    return `${told}${pace}`;
+    return `${told}${pace}${time}`;
   };
   const title = (s: PlannedDay) => {
     if (s.aerobic) {

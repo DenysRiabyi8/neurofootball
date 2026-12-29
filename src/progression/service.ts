@@ -4,7 +4,7 @@ import { saveCalendar } from '@/aerobic/service';
 import type { NeuroDB } from '@/database/db';
 import { emptyCalendar } from '@/strength/calendar';
 import { dayKey, uid } from '@/utils/date';
-import { agendaOf, applyLog, buildPlan, evening, type Input, replay } from './core/engine';
+import { agendaOf, applyLog, buildPlan, evening, type Input, replay, tracksAt } from './core/engine';
 import { ALGORITHM, type Decision, type Effort, type Pain, type PgChange, type PgDaily, type PgLog, type PgSettings, type PlannedDay, type SetLog, type StrengthResult, type Track } from './core/types';
 
 const own = (db: NeuroDB) => [db.pgSettings, db.pgTracks, db.pgLogs, db.pgDaily, db.pgChanges, db.pgAgenda];
@@ -40,7 +40,15 @@ export const addTrack = (db: NeuroDB, track: Track, settings: PgSettings, now = 
     await db.pgTracks.put(track);
     await db.pgSettings.put({ ...settings, ...(first && { start: dayKey(now) }), updatedAt: now });
   });
-export const updateTrack = (db: NeuroDB, track: Track) => db.pgTracks.put(track);
+/** The earlier goal is kept in the history, so the records before this moment keep their meaning. */
+export const updateTrack = (db: NeuroDB, track: Track, now = Date.now()) =>
+  db.transaction('rw', [db.pgTracks, db.pgChanges], async () => {
+    const was = await db.pgTracks.get(track.id);
+    // The wanted result does not take part in the calculations
+    const rules = (t: Track) => JSON.stringify(Object.entries(t).filter(([k, v]) => k !== 'target' && v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (was && rules(was) !== rules(track)) await db.pgChanges.add(change({ type: 'edit', trackId: track.id, was }, now));
+    await db.pgTracks.put(track);
+  });
 /** Logs stay in the history of loads: the training did happen. */
 export const deleteTrack = (db: NeuroDB, id: string) =>
   db.transaction('rw', [db.pgTracks, db.pgChanges], async () => {
@@ -85,7 +93,8 @@ export async function logSession(db: NeuroDB, planned: PlannedDay, r: Report, no
       aerobic: r.aerobic && planned.aerobic && { ...r.aerobic, trackId: planned.aerobic.trackId, planned: planned.aerobic.dose, decision: NONE },
     };
     const before = (e: { at: number }) => e.at < at;
-    const { decisions } = applyLog(replay({ ...x, logs: x.logs.filter(before), changes: x.changes.filter(before) }), x, log);
+    const tracks = tracksAt(x, at);
+    const { decisions } = applyLog(replay({ ...x, tracks, logs: x.logs.filter(before), changes: x.changes.filter(before) }), { ...x, tracks }, log);
     log.strength.forEach((e) => { e.decision = decisions[e.trackId] ?? NONE; });
     if (log.aerobic) log.aerobic.decision = decisions[log.aerobic.trackId] ?? NONE;
     await db.pgLogs.add(log);

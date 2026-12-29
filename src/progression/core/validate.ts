@@ -1,7 +1,7 @@
 import { SYMPTOMS } from '@/aerobic/core/types';
 import { isExerciseId } from '@/strength/core/exercises';
 import { ANCHOR_SEC } from './models';
-import { ACTIVITIES, type Activity, CYCLES, type Effort, LEVELS } from './types';
+import { ACTIVITIES, type Activity, CYCLES, type Effort, LEVELS, MUSCLES, RUN_TYPES } from './types';
 
 /** Limits of the input. Values outside are typing mistakes or cannot be used by the formulas. */
 export const LIMITS = {
@@ -73,6 +73,8 @@ export const isDay = (x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2
 const oneOf = (x: unknown, xs: readonly unknown[]) => xs.includes(x);
 const numOrNull = (x: unknown) => x === null || isNum(x);
 const optional = (x: unknown) => x === undefined || isNum(x);
+/** Fields added later: older rows do not have them. */
+const maybe = (x: unknown) => x === undefined || x === null || (isNum(x) && x > 0);
 const pair = (x: unknown) => Array.isArray(x) && x.length === 2 && x.every(isNum);
 const KINDS = ['strength', 'aerobic'];
 const isEffort = (e: unknown) => isObject(e) && isNum(e.seconds) && e.seconds > 0 && optional(e.metres) && optional(e.watts) && (isNum(e.metres) || isNum(e.watts));
@@ -81,11 +83,11 @@ const isResult = (r: unknown) => isObject(r) && isNum(r.load) && r.load >= 0 && 
 /** Rows from a backup file. A file edited by hand must not break the calculations. */
 export const validPgSettings = (s: unknown) =>
   isObject(s) && isDay(s.start) && oneOf(s.weeks, CYCLES) && Array.isArray(s.days) && s.days.every((d) => oneOf(d, [0, 1, 2, 3, 4, 5, 6])) && typeof s.double === 'boolean' && oneOf(s.priority, ['strength', 'both', 'aerobic']) &&
-  (s.bodyMass === null || (isNum(s.bodyMass) && s.bodyMass > 0)) && typeof s.youth === 'boolean' && numOrNull(s.hrRest) && numOrNull(s.hrMax) && numOrNull(s.hrThreshold);
+  (s.bodyMass === null || (isNum(s.bodyMass) && s.bodyMass > 0)) && typeof s.youth === 'boolean' && numOrNull(s.hrRest) && numOrNull(s.hrMax) && numOrNull(s.hrThreshold) && maybe(s.sessionMinutes);
 export function validPgTrack(t: unknown) {
-  if (!isObject(t) || !isNum(t.createdAt) || !oneOf(t.level, LEVELS)) return false;
+  if (!isObject(t) || !isNum(t.createdAt) || !oneOf(t.level, LEVELS) || !maybe(t.target)) return false;
   if (t.kind === 'strength') {
-    return (t.exerciseId === null || isExerciseId(t.exerciseId)) && typeof t.name === 'string' && oneOf(t.region, ['legs', 'upper']) && oneOf(t.load, ['bar', 'hand', 'belt']) && oneOf(t.goal, ['strength', 'muscle', 'power', 'maintain']) &&
+    return (t.exerciseId === null || isExerciseId(t.exerciseId)) && typeof t.name === 'string' && oneOf(t.region, ['legs', 'upper']) && (t.muscle === undefined || oneOf(t.muscle, MUSCLES)) && oneOf(t.load, ['bar', 'hand', 'belt']) && oneOf(t.goal, ['strength', 'muscle', 'power', 'maintain']) &&
       oneOf(t.perWeek, [1, 2, 3]) && isNum(t.step) && t.step > 0 && isResult(t.result) && isNum((t.result as Record<string, unknown>).sets) && numOrNull(t.max);
   }
   return t.kind === 'aerobic' && oneOf(t.activity, ACTIVITIES) && oneOf(t.goal, ['base', 'power', 'race', 'maintain']) && oneOf(t.perWeek, [1, 2, 3, 4, 5, 6]) && Array.isArray(t.efforts) && t.efforts.every(isEffort) &&
@@ -94,7 +96,7 @@ export function validPgTrack(t: unknown) {
 const isDecision = (d: unknown) => isObject(d) && typeof d.action === 'string' && Array.isArray(d.reasons) && typeof d.what === 'string' && numOrNull(d.from) && numOrNull(d.to);
 const isLift = (d: unknown) => isObject(d) && oneOf(d.variant, ['base', 'heavy', 'medium', 'volume', 'fast']) && [d.load, d.sets, d.reps, d.rir, d.pct, d.rest, d.volume].every(isNum) && pair(d.range) && typeof d.light === 'boolean';
 const isRun = (d: unknown) =>
-  isObject(d) && oneOf(d.type, ['easy', 'long', 'tempo', 'vo2', 'short', 'check']) && [d.minutes, d.warm, d.cool].every(isNum) && (d.work === null || (isObject(d.work) && [d.work.reps, d.work.seconds, d.work.rest].every(isNum))) &&
+  isObject(d) && oneOf(d.type, RUN_TYPES) && [d.minutes, d.warm, d.cool].every(isNum) && (d.work === null || (isObject(d.work) && [d.work.reps, d.work.seconds, d.work.rest].every(isNum))) &&
   (d.target === null || pair(d.target)) && numOrNull(d.metres) && pair(d.rpe) && (d.hr === null || pair(d.hr)) && typeof d.light === 'boolean';
 export const validPgLog = (l: unknown) =>
   isObject(l) && oneOf(l.kind, KINDS) && isNum(l.at) && isDay(l.day) && isNum(l.rpe) && isNum(l.minutes) && numOrNull(l.fatigue) && Array.isArray(l.symptoms) && l.symptoms.every((s) => oneOf(s, SYMPTOMS)) && Array.isArray(l.strength) &&
@@ -106,6 +108,7 @@ export function validPgChange(c: unknown) {
   switch (c.type) {
     case 'strengthResult': return typeof c.trackId === 'string' && isResult(c.result);
     case 'aerobicResult': return typeof c.trackId === 'string' && isEffort(c.effort);
+    case 'edit': return typeof c.trackId === 'string' && validPgTrack(c.was);
     case 'manual': return typeof c.trackId === 'string' && [c.load, c.sets, c.reps, c.minutes].every(optional);
     case 'move': return isDay(c.from) && isDay(c.to) && oneOf(c.kind, KINDS);
     case 'missed': return oneOf(c.kind, KINDS);

@@ -1,26 +1,51 @@
 import { daysBetween } from '@/aerobic/core/days';
-import { type Anchor, aerobicAnchor, blend, clamp, round, speedFor } from './models';
+import { type Anchor, aerobicAnchor, blend, clamp, raceSeconds, round, speedFor } from './models';
 import type { Action, Activity, AerobicDose, AerobicEntry, AerobicTrack, AerobicType, Decision, Effort, Level, PgSettings, Reason } from './types';
 
-type Hard = 'tempo' | 'vo2' | 'short';
+type Hard = 'tempo' | 'vo2' | 'short' | 'pace';
+type Step = [reps: number, work: number, rest: number];
 /** Repetitions, work and rest in seconds. The dose grows in volume first, the speed stays (own ladder built on Wen 2019). */
-const LADDER: Record<Hard, [reps: number, work: number, rest: number][]> = {
+const LADDER: Record<Exclude<Hard, 'pace'>, Step[]> = {
   tempo: [[2, 480, 120], [3, 480, 120], [2, 720, 150], [3, 600, 120], [3, 720, 150], [2, 1200, 180]],
   vo2: [[4, 120, 120], [5, 120, 120], [4, 180, 150], [5, 180, 150], [4, 240, 180], [5, 240, 180]],
   short: [[6, 60, 60], [8, 60, 60], [10, 60, 60], [12, 60, 60], [14, 60, 60], [16, 60, 60]],
 };
+export type Distance = 'middle' | 'five' | 'ten' | 'half' | 'marathon';
+/** Metres of other sports that take about as long as a metre of running. Our own rough numbers. */
+const AS_RUN: Record<Activity, number> = { run: 1, bike: 1 / 3, row: 1, swim: 4, other: 1 };
+export function distanceOf(t: Pick<AerobicTrack, 'activity' | 'goal' | 'raceMetres'>): Distance | null {
+  if (t.goal !== 'race' || !t.raceMetres) return null;
+  const m = t.raceMetres * AS_RUN[t.activity];
+  return m <= 2000 ? 'middle' : m <= 7000 ? 'five' : m <= 15_000 ? 'ten' : m <= 30_000 ? 'half' : 'marathon';
+}
+/**
+ * What a distance changes. Shorter races ask for faster work, longer ones for more minutes and longer runs
+ * (Haugen 2021, Doherty 2020, Fokkema 2020). The direction comes from the papers, every number here is our own.
+ */
+interface Race { cycle: Exclude<Hard, 'pace'>[]; /** Weight of the long session against an easy one. */ long: number; /** Growth of the week against the first one. */ grow: number; /** Limits of one session and of the week. */ room: number; rpe: [number, number]; pace: Step[] }
+const RACE: Record<Distance, Race> = {
+  middle: { cycle: ['vo2', 'short', 'tempo'], long: 1.3, grow: 1.3, room: 0.8, rpe: [7, 9], pace: [[4, 60, 150], [5, 60, 150], [6, 60, 150], [7, 60, 150], [8, 60, 150], [8, 60, 120]] },
+  five: { cycle: ['vo2', 'tempo'], long: 1.5, grow: 1.4, room: 1, rpe: [7, 9], pace: [[3, 180, 120], [4, 180, 120], [5, 180, 120], [4, 240, 120], [5, 240, 120], [6, 240, 120]] },
+  ten: { cycle: ['tempo', 'vo2', 'tempo'], long: 1.7, grow: 1.5, room: 1, rpe: [6, 8], pace: [[3, 300, 120], [4, 300, 120], [3, 480, 120], [4, 480, 120], [5, 480, 120], [4, 600, 120]] },
+  half: { cycle: ['tempo', 'tempo', 'vo2'], long: 2, grow: 1.7, room: 1.15, rpe: [5, 7], pace: [[2, 600, 120], [3, 600, 120], [2, 900, 120], [3, 900, 120], [4, 900, 120], [3, 1200, 120]] },
+  marathon: { cycle: ['tempo', 'tempo', 'tempo', 'vo2'], long: 2.2, grow: 1.9, room: 1.35, rpe: [4, 6], pace: [[2, 900, 120], [3, 900, 120], [2, 1200, 120], [3, 1200, 120], [3, 1500, 120], [3, 1800, 120]] },
+};
+/** Time of the race that the present result predicts. The wanted time is never used for training. */
+export const raceNow = (t: AerobicTrack, anchor: Anchor | null | undefined) => (t.goal === 'race' && t.raceMetres && anchor && t.activity !== 'bike' && t.activity !== 'other' ? raceSeconds(anchor.value, t.raceMetres) : null);
+/** The last part of the cycle has work at the pace of the race. */
+export const inRacePhase = (week: number, weeks: number) => week >= Math.max(Math.ceil(weeks * 0.6), weeks - 10);
 /** Longest dose that is offered. */
 const TOP: Record<Level, number> = { new: 3, some: 4, trained: 5, high: 5 };
 const START: Record<Level, number> = { new: 0, some: 1, trained: 2, high: 3 };
 /** How long the target speed could be held. Tempo stands just below the critical speed, intervals above it. */
-const HOLD_SEC: Record<Hard, [slow: number, fast: number]> = { tempo: [4800, 2700], vo2: [900, 600], short: [480, 300] };
-const RPE: Record<AerobicType, [number, number]> = { easy: [2, 4], long: [3, 4], tempo: [5, 7], vo2: [7, 9], short: [7, 9], check: [9, 10] };
+const HOLD_SEC: Record<Exclude<Hard, 'pace'>, [slow: number, fast: number]> = { tempo: [4800, 2700], vo2: [900, 600], short: [480, 300] };
+const RPE: Record<AerobicType, [number, number]> = { easy: [2, 4], long: [3, 4], tempo: [5, 7], vo2: [7, 9], short: [7, 9], pace: [6, 8], check: [9, 10] };
 /** Share of the critical speed or power for easy work. */
 const EASY = [0.74, 0.84] as const;
 /** Share of heart-rate reserve. Equal to the share of oxygen uptake reserve (Swain 1997). */
-const HRR: Record<AerobicType, [number, number] | null> = { easy: [0.4, 0.65], long: [0.4, 0.65], tempo: [0.7, 0.85], vo2: null, short: null, check: null };
+const HRR: Record<AerobicType, [number, number] | null> = { easy: [0.4, 0.65], long: [0.4, 0.65], tempo: [0.7, 0.85], vo2: null, short: null, pace: null, check: null };
 /** Shares of the maximum when the resting rate is unknown. Fixed shares fit people unevenly (Meixner 2025). */
-const HRMAX: Record<AerobicType, [number, number] | null> = { easy: [0.6, 0.77], long: [0.6, 0.77], tempo: [0.82, 0.9], vo2: null, short: null, check: null };
+const HRMAX: Record<AerobicType, [number, number] | null> = { easy: [0.6, 0.77], long: [0.6, 0.77], tempo: [0.82, 0.9], vo2: null, short: null, pace: null, check: null };
 
 /** Weekly growth of minutes. Our own cautious steps: no safe universal rate is known (Buist 2008, Nielsen 2014). */
 const GROW: Record<Level, number> = { new: 0.08, some: 0.06, trained: 0.04, high: 0.03 };
@@ -56,12 +81,17 @@ export interface AerobicState {
   stopped: boolean;
 }
 
-const HARD = ['tempo', 'vo2', 'short'] as const;
+const HARD = ['tempo', 'vo2', 'short', 'pace'] as const;
 export const isHard = (t: AerobicType): t is Hard | 'check' => t !== 'easy' && t !== 'long';
-export const weekCeiling = (t: AerobicTrack) => Math.max(t.weekMinutes, Math.min(t.weekMinutes * CEILING[t.goal], SESSION_TOP[t.level] * t.perWeek));
+const raceOf = (t: AerobicTrack) => {
+  const d = distanceOf(t);
+  return d && RACE[d];
+};
+const longShare = (t: AerobicTrack) => raceOf(t)?.long ?? 1.5;
+export const weekCeiling = (t: AerobicTrack) => Math.max(t.weekMinutes, Math.min(t.weekMinutes * (raceOf(t)?.grow ?? CEILING[t.goal]), SESSION_TOP[t.level] * (raceOf(t)?.room ?? 1) * t.perWeek));
 
 export function startAerobic(t: AerobicTrack): AerobicState {
-  const all = (v: number) => ({ tempo: v, vo2: v, short: v });
+  const all = (v: number) => ({ tempo: v, vo2: v, short: v, pace: v });
   return {
     anchor: aerobicAnchor(t.activity, t.efforts, t.mas, t.vo2max), easy: 1, level: all(START[t.level]), clean: all(0), failed: all(0), signs: 0, lastSpeed: null, lastUp: {},
     week: t.weekMinutes, thin: 0, recent: [], light: 0, n: 0, last: null, retest: false, stopped: false,
@@ -75,8 +105,16 @@ export function newAerobicResult(state: AerobicState, t: AerobicTrack, effort: E
   return { ...state, anchor: { value: value.value, error: value.error, source: 'effort' }, signs: 0, lastSpeed: day, retest: false, stopped: false };
 }
 
+/** Another goal, level or distance. The pace, the week and the history stay, only the counts of clean sessions start again. */
+export function editAerobic(state: AerobicState, was: AerobicTrack, now: AerobicTrack): AerobicState {
+  if (was.goal === now.goal && was.level === now.level && was.raceMetres === now.raceMetres) return state;
+  const zero = { tempo: 0, vo2: 0, short: 0, pace: 0 };
+  const level = Object.fromEntries(HARD.map((type) => [type, Math.min(state.level[type], TOP[now.level])])) as AerobicState['level'];
+  return { ...state, level: was.raceMetres === now.raceMetres ? level : { ...level, pace: Math.min(level.pace, START[now.level]) }, clean: { ...zero }, failed: { ...zero } };
+}
+
 /** Kinds of sessions for one week. Recreational athletes gained more from a pyramid, competitive ones from a polarized week (Rosenblat 2025). */
-export function weekTypes(t: AerobicTrack, week: number, minutes: number): AerobicType[] {
+export function weekTypes(t: AerobicTrack, week: number, minutes: number, paced = false): AerobicType[] {
   const n = t.perWeek;
   // The first weeks of a beginner have no intervals
   const base = t.level === 'new' && (week < 3 || minutes < 60);
@@ -86,8 +124,10 @@ export function weekTypes(t: AerobicTrack, week: number, minutes: number): Aerob
   if (base) hard = 0;
   if (n === 1 && t.level === 'new') hard = week % 2 ? hard : 0;
   const polar = t.level === 'trained' || t.level === 'high';
-  const cycle: Hard[] = t.goal === 'power' ? ['vo2', 'short'] : t.goal === 'maintain' ? ['vo2'] : t.goal === 'race' && (t.raceMetres ?? 0) > 8000 ? ['tempo', 'vo2', 'tempo'] : polar ? ['vo2', 'tempo', 'vo2'] : ['tempo', 'vo2', 'tempo'];
+  const cycle: Hard[] = t.goal === 'power' ? ['vo2', 'short'] : t.goal === 'maintain' ? ['vo2'] : raceOf(t) ? raceOf(t)!.cycle : polar ? ['vo2', 'tempo', 'vo2'] : ['tempo', 'vo2', 'tempo'];
   const list: AerobicType[] = Array.from({ length: hard }, (_, i) => cycle[(week * hard + i) % cycle.length]!);
+  // One hard day of the week, or of two weeks when there is only one, goes at the pace of the race
+  if (paced && (hard > 1 || (hard === 1 && week % 2 === 0))) list[0] = 'pace';
   if (n - hard >= 1 && n >= 3) list.push('long');
   while (list.length < n) list.push('easy');
   return list.slice(0, n);
@@ -109,48 +149,66 @@ export function targetFor(type: AerobicType, state: Pick<AerobicState, 'anchor' 
   const a = state.anchor?.value;
   if (!a || type === 'check') return null;
   if (type === 'easy' || type === 'long') return [a * EASY[0] * state.easy, a * EASY[1] * state.easy];
+  if (type === 'pace') return null;
   const [slow, fast] = HOLD_SEC[type];
   return [speedFor(a, slow), speedFor(a, fast)];
 }
 /** Whole session of intervals, minutes. */
-const span = ([reps, work, rest]: [number, number, number]) => (reps * work + (reps - 1) * rest) / 60;
+const span = ([reps, work, rest]: Step) => (reps * work + (reps - 1) * rest) / 60;
+
+/** Steps of one kind of intervals. Work at race pace never adds up to more than the race itself. */
+function ladderOf(t: AerobicTrack, type: Hard, anchor: Anchor | null): Step[] {
+  if (type !== 'pace') return LADDER[type];
+  const race = raceOf(t);
+  const seconds = raceNow(t, anchor);
+  if (!race || !seconds) return LADDER.tempo;
+  // Only repetitions of a very short race may add up to more, with long rest between them
+  if (distanceOf(t) === 'middle') return race.pace.map(([reps, work, rest]): Step => [reps, seconds < 240 ? 40 : work, rest]);
+  const fit = race.pace.filter(([reps, work]) => reps * work <= seconds);
+  return race.pace.map((_, i) => fit[Math.min(i, fit.length - 1)] ?? race.pace[0]!);
+}
 
 export interface WeekPlace { types: AerobicType[]; index: number; /** Share of the usual week: recovery, taper or a break. */ share: number }
-export function aerobicDose(t: AerobicTrack, before: AerobicState, p: Pick<PgSettings, 'hrRest' | 'hrMax' | 'hrThreshold'>, day: string, place: WeekPlace, easier = false): AerobicDose {
+export function aerobicDose(t: AerobicTrack, before: AerobicState, p: Pick<PgSettings, 'hrRest' | 'hrMax' | 'hrThreshold' | 'sessionMinutes'>, day: string, place: WeekPlace, easier = false): AerobicDose {
   const state = rested(before, day);
   const light = easier || state.light > 0;
   const wanted = place.types[place.index] ?? 'easy';
   const type: AerobicType = light && isHard(wanted) && wanted !== 'check' ? 'easy' : wanted;
   const share = place.share * (light ? 0.6 : 1) * keptShare(state.last, day);
   const longest = Math.max(t.longest * (daysBetween(state.recent[0]?.day ?? day, day) > 30 ? 0.8 : 1), ...state.recent.filter((r) => daysBetween(r.day, day) <= 30).map((r) => r.minutes));
-  const limit = Math.min(longest * SPIKE[t.activity], Math.max(t.longest, LONG_TOP[t.level] * (t.activity === 'bike' ? 1.5 : 1)));
-  const target = targetFor(type, state);
-  const rpe = RPE[type];
+  const cap = p.sessionMinutes ?? Infinity;
+  const limit = Math.min(longest * SPIKE[t.activity], Math.max(t.longest, Math.min(LONG_TOP.high, LONG_TOP[t.level] * (raceOf(t)?.room ?? 1)) * (t.activity === 'bike' ? 1.5 : 1)), cap);
+  const race = raceNow(t, state.anchor);
+  const atRace = race && speedFor(state.anchor!.value, race);
+  const target: [number, number] | null = type === 'pace' && atRace ? [atRace * 0.985, atRace * 1.015] : targetFor(type, state);
+  const rpe = (type === 'pace' && raceOf(t)?.rpe) || RPE[type];
   const hr = heartZone(type, p);
   const unit = t.activity === 'bike' ? null : 1;
   const round5 = (m: number) => Math.max(10, Math.round(m / 5) * 5);
   const middle = target && (target[0] + target[1]) / 2;
 
-  if (type === 'check') return { type, minutes: 40, warm: 15, cool: 10, work: null, target: null, metres: null, rpe, hr: null, light: false };
+  const short = cap <= 30;
+  if (type === 'check') return { type, minutes: Math.min(40, cap), warm: short ? 8 : 15, cool: short ? 5 : 10, work: null, target: null, metres: null, rpe, hr: null, light: false };
   if (isHard(type)) {
-    const steps = LADDER[type];
+    const steps = ladderOf(t, type, state.anchor);
+    const [warm, cool] = short ? [7, 5] : [12, 8];
     let level = clamp(state.level[type] - (place.share < 0.9 ? 1 : 0), 0, TOP[t.level]);
     // Warm-up and cool-down count in the limit of one session, the smallest dose is always possible
-    while (level > 0 && 20 + span(steps[level]!) > Math.max(limit, 35)) level--;
-    const dose = steps[level]!;
-    const warm = 12;
-    const cool = 8;
+    while (level > 0 && warm + cool + span(steps[level]!) > Math.max(limit, Math.min(35, cap))) level--;
+    let dose = steps[level]!;
+    // Long repeats of a long race do not fit into a short day even once, so they become shorter
+    if (warm + cool + span(dose) > cap) dose = [2, Math.floor(((cap - warm - cool) * 60 - dose[2]) / 120) * 60, dose[2]];
     const minutes = Math.round(warm + cool + span(dose));
     const easy = targetFor('easy', state);
     const metres = unit && middle && easy ? round(((dose[0] * dose[1]) / 3600) * middle * 1000 + ((minutes * 60 - dose[0] * dose[1]) / 3600) * easy[0] * 0.9 * 1000, -2) : null;
     return { type, minutes, warm, cool, work: { reps: dose[0], seconds: dose[1], rest: dose[2] }, target: target && [round(target[0], 2), round(target[1], 2)], metres, rpe, hr, light };
   }
   // What the week has left after the hard sessions goes to one longer and several short easy ones
-  const hard = place.types.filter(isHard).reduce((sum, x) => sum + (x === 'check' ? 40 : 20 + span(LADDER[x][clamp(state.level[x], 0, TOP[t.level])]!)), 0);
+  const hard = place.types.filter(isHard).reduce((sum, x) => sum + (x === 'check' ? 40 : 20 + span(ladderOf(t, x, state.anchor)[clamp(state.level[x], 0, TOP[t.level])]!)), 0);
   const calm = place.types.filter((x) => !isHard(x));
-  const parts = calm.reduce((sum, x) => sum + (x === 'long' ? 1.5 : 1), 0) || 1;
+  const parts = calm.reduce((sum, x) => sum + (x === 'long' ? longShare(t) : 1), 0) || 1;
   const left = Math.max(state.week * share - hard * Math.min(1, share), parts * 15);
-  const minutes = round5(Math.min((left / parts) * (type === 'long' ? 1.5 : 1), Math.max(limit, 15)));
+  const minutes = round5(Math.min((left / parts) * (type === 'long' ? longShare(t) : 1), Math.max(limit, 15)));
   return { type, minutes: Math.min(minutes, Math.max(10, Math.floor(limit))), warm: 0, cool: 0, work: null, target: target && [round(target[0], 2), round(target[1], 2)], metres: unit && middle ? round((minutes / 60) * middle * 1000, -2) : null, rpe, hr, light };
 }
 /** Endurance falls within weeks (Mujika 2000). The steps are our own. */
@@ -259,7 +317,6 @@ export function closeWeek(t: AerobicTrack, state: AerobicState, planned: number,
   if (share < 0.5 && !state.thin) return { ...state, thin: 1 };
   if (share < 0.5) return { ...state, thin: state.thin + 1, week: Math.max(Math.min(state.week, Math.max(state.week * 0.85, t.weekMinutes * 0.5)), 20) };
   if (share < 0.8 || tired) return { ...state, thin: 0 };
-  return { ...state, thin: 0, week: Math.max(state.week, Math.min(state.week * (1 + GROW[t.level]), weekCeiling(t))) };
+  // A week that was cut short by the clock or a match is not a reason to plan far more than was done
+  return { ...state, thin: 0, week: Math.max(state.week, Math.min(state.week * (1 + GROW[t.level]), weekCeiling(t), planned * 1.25)) };
 }
-export const HARD_TYPES = HARD;
-export const doseAt = (type: Hard, level: number) => LADDER[type][level]!;

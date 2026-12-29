@@ -7,12 +7,14 @@ import { db } from '@/database/db';
 import { Button, Confirm, IconButton, PageHead, Section } from '@/design-system/ui';
 import { NotFound } from '@/pages/NotFound';
 import { barMax, facts, firstForecast } from '../core/engine';
-import { RIEGEL, raceSeconds } from '../core/models';
-import type { PgChange, PgLog } from '../core/types';
+import { raceNow } from '../core/aerobic';
+import { RIEGEL } from '../core/models';
+import type { PgChange, PgLog, Track } from '../core/types';
 import { deleteLog, deleteTrack } from '../service';
 import { ProgressChart } from '../ui/Charts';
 import { DecisionLine } from '../ui/parts';
 import { clock, useShow } from '../ui/show';
+import { TargetCard } from '../ui/Target';
 import { useNames, useP, useProgression } from '../ui/useProgression';
 import { AerobicForm, StrengthForm } from './Forms';
 
@@ -42,7 +44,7 @@ export function TrackPage({ id }: { id: string }) {
   const value = (v: number) => (t.kind === 'strength' ? `${f.num(Math.round(v))} ${p.units.kg}` : show.rate(t.activity, v));
   const now = t.kind === 'strength' ? barMax(t, lift!, input.settings) : run!.anchor?.value;
   const title = t.kind === 'strength' ? x.max : x.anchor;
-  const race = t.kind === 'aerobic' && t.goal === 'race' && t.activity !== 'bike' && t.raceMetres && est ? raceSeconds(est.value, t.raceMetres) : null;
+  const race = t.kind === 'aerobic' ? raceNow(t, run!.anchor) : null;
   // A change of speed changes the time of a distance a little more
   const spread = est && 1.28 * est.error * RIEGEL;
   const history = [
@@ -62,6 +64,7 @@ export function TrackPage({ id }: { id: string }) {
           <p className="mt-2 text-[15px] text-muted">{x.error(f.num(Math.round(est.error * 128)))}</p>
         </div>
       )}
+      <TargetCard x={input} plan={plan} track={t} />
       {(lift?.stopped || run?.stopped) && <div className="mt-4"><Note tone="bad">{p.reasons.painStrong}</Note></div>}
       {retest && <div className="mt-4"><Note tone="warn">{x.retest}</Note></div>}
       <div className="mt-4 grid gap-3">
@@ -70,7 +73,7 @@ export function TrackPage({ id }: { id: string }) {
       </div>
       {race && spread && (
         <Section title={x.race}>
-          <Facts rows={[[show.distance((t as { raceMetres: number }).raceMetres), `${clock(Math.round(race * (1 - spread)))} – ${clock(Math.round(race * (1 + spread)))}`]]} />
+          <Facts rows={[[show.race((t as { raceMetres: number }).raceMetres), `${clock(Math.round(race * (1 - spread)))} – ${clock(Math.round(race * (1 + spread)))}`]]} />
           {(t as { raceMetres: number }).raceMetres > 30_000 && <p className="mt-2 text-[14px] text-muted">{x.raceNote}</p>}
         </Section>
       )}
@@ -97,6 +100,9 @@ export function TrackPage({ id }: { id: string }) {
     </main>
   );
 
+  function goalOf(y: Track) {
+    return y.kind === 'strength' ? p.strengthGoals[y.goal] : y.goal === 'race' && y.raceMetres ? show.race(y.raceMetres) : p.aerobicGoals[y.goal];
+  }
   function LogLine({ log, id: trackId }: { log: PgLog; id: string }) {
     const e = log.strength.find((y) => y.trackId === trackId);
     const a = log.aerobic;
@@ -105,6 +111,12 @@ export function TrackPage({ id }: { id: string }) {
   }
   function ChangeLine({ c }: { c: PgChange }) {
     if (c.type === 'missed') return <p className="text-muted">{x.missed}</p>;
+    if (c.type === 'edit') {
+      // The goal after this change is the one that the next change replaced
+      const later = input.changes.find((y) => y.type === 'edit' && y.trackId === c.trackId && y.at > c.at);
+      const [was, now] = [goalOf(c.was), goalOf(later?.type === 'edit' ? later.was : t!)];
+      return <p className="font-semibold">{was === now ? x.editedRest : x.edited(was, now)}</p>;
+    }
     if (c.type === 'strengthResult') return <p className="font-semibold tabular-nums">{x.result}: {f.num(c.result.load)} × {c.result.reps}</p>;
     if (c.type === 'aerobicResult') return <p className="font-semibold tabular-nums">{x.result}: {c.effort.watts ? `${c.effort.watts} ${p.units.w}` : show.distance(c.effort.metres!)}, {clock(c.effort.seconds)}</p>;
     if (c.type === 'manual') return <p className="font-semibold tabular-nums">{x.manual}: {c.minutes ? `${c.minutes} ${p.units.min}` : `${c.sets} × ${c.reps}, ${f.num(c.load ?? 0)} ${p.units.kg}`}</p>;

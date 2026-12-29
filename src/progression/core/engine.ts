@@ -1,10 +1,10 @@
 import { daysBetween, parseDay, shiftDay, weekdayOf } from '@/aerobic/core/days';
 import { isMatch } from '@/aerobic/core/plan';
-import { aerobicDose, type AerobicState, afterAerobic, closeWeek, isHard, newAerobicResult, startAerobic, weekTypes } from './aerobic';
-import { aerobicAnchor, aerobicGain, gainRange, maxFrom, strengthGain } from './models';
+import { aerobicDose, type AerobicState, afterAerobic, closeWeek, editAerobic, inRacePhase, isHard, newAerobicResult, raceNow, startAerobic, weekTypes } from './aerobic';
+import { aerobicAnchor, aerobicGain, anchorForRace, gainRange, maxFrom, strengthGain } from './models';
 import { aerobicEvent, type Factors, fatigueFlags, isTired, learn, type LoadEvent, needsDeload, NO_FACTORS, outsideEvents, type Ready, readiness, type Signal, strengthEvent } from './recovery';
 import { balance, type Item, nextFree, placeWeek, type Slot, weekOf } from './schedule';
-import { afterStrength, barMax, keptAfter, newStrengthResult, performed, startStrength, strengthDose, type StrengthState } from './strength';
+import { afterStrength, barMax, editStrength, fitTime, keptAfter, newStrengthResult, performed, shareOf, startStrength, strengthDose, type StrengthState } from './strength';
 import type { AerobicDose, AerobicTrack, Decision, Flag, Level, Outside, PgChange, PgDaily, PgLog, PgSettings, PlannedDay, SessionNote, StrengthDose, StrengthTrack, System, Track } from './types';
 
 export interface Input {
@@ -43,6 +43,13 @@ const dayOf = (at: number) => {
 
 const flagsAt = (world: World, daily: PgDaily[], day: string) => fatigueFlags(daily, world.signals, day, (d) => daysBetween(d, day));
 
+/** Goals as they were at a moment. A record is judged by the goal it was made for, not by the present one. */
+export const tracksAt = (x: Pick<Input, 'tracks' | 'changes'>, at: number): Track[] =>
+  x.tracks.map((t) => {
+    const edit = x.changes.find((c) => c.type === 'edit' && c.trackId === t.id && c.at > at);
+    return edit?.type === 'edit' ? edit.was : t;
+  });
+
 /** One training changes the state of its tracks, the recovery windows and the signals of tiredness. */
 export function applyLog(world: World, x: Pick<Input, 'settings' | 'tracks' | 'daily'>, log: PgLog): { world: World; decisions: Record<string, Decision> } {
   const next: World = { ...world, strength: { ...world.strength }, aerobic: { ...world.aerobic }, factors: { ...world.factors }, events: [...world.events], signals: [...world.signals] };
@@ -61,7 +68,7 @@ export function applyLog(world: World, x: Pick<Input, 'settings' | 'tracks' | 'd
     const track = x.tracks.find((t) => t.id === entry.trackId);
     const state = next.strength[entry.trackId];
     if (!track || !isStrength(track) || !state) continue;
-    const r = afterStrength(track, state, entry.planned, entry, x.settings, { tired, symptoms, day: log.day });
+    const r = afterStrength(track, state, entry.planned, entry, x.settings, { tired, symptoms, day: log.day, room: shareOf(track, x.tracks.filter((t) => t.id === track.id || t.createdAt <= log.at)) });
     next.strength[track.id] = r.state;
     decisions[track.id] = r.decision;
     const failed = r.decision.reasons.some((y) => y === 'missed' || y === 'missedTwice' || y === 'missedMany');
@@ -113,7 +120,7 @@ export function replay(x: Input): World {
   let world: World = { strength: {}, aerobic: {}, factors: NO_FACTORS, events: outsideEvents(x.outside.strLogs.filter((l) => x.now - l.at < 21 * 86_400_000), x.outside.aeroLogs.filter((l) => x.now - l.at < 21 * 86_400_000), x.tracks.length ? commonLevel(x.tracks) : 'new'), signals: [], lastDeload: null };
   const outer = world.events;
   world.events = [];
-  for (const t of x.tracks) {
+  for (const t of tracksAt(x, 0)) {
     if (isStrength(t)) world.strength[t.id] = startStrength(t, x.settings, startDay(t));
     else world.aerobic[t.id] = startAerobic(t);
   }
@@ -125,8 +132,13 @@ export function replay(x: Input): World {
   for (let week = first; week <= current; week++) {
     const inWeek = events.filter((e) => weekKey(e.day) === week);
     for (const e of inWeek) {
-      if (e.log) world = applyLog(world, x, e.log).world;
-      else if (e.change.type === 'strengthResult') {
+      if (e.log) world = applyLog(world, { ...x, tracks: tracksAt(x, e.at) }, e.log).world;
+      else if (e.change.type === 'edit') {
+        const { trackId: id, was } = e.change;
+        const t = tracksAt(x, e.at).find((y) => y.id === id);
+        if (t && isStrength(t) && isStrength(was) && world.strength[id]) world.strength[id] = editStrength(world.strength[id], was, t);
+        if (t && isAerobic(t) && isAerobic(was) && world.aerobic[id]) world.aerobic[id] = editAerobic(world.aerobic[id], was, t);
+      } else if (e.change.type === 'strengthResult') {
         const id = e.change.trackId;
         const t = x.tracks.find((y) => y.id === id);
         const state = world.strength[id];
@@ -139,7 +151,7 @@ export function replay(x: Input): World {
       }
     }
     if (week === current) break;
-    for (const t of x.tracks.filter(isAerobic)) {
+    for (const t of tracksAt(x, evening(shiftDay(x.settings.start, week * 7 + 6))).filter(isAerobic)) {
       if (weekKey(startDay(t)) > week) continue;
       const logs = inWeek.flatMap((e) => (e.log?.aerobic?.trackId === t.id ? [e.log.aerobic] : []));
       const missed = inWeek.filter((e) => e.change?.type === 'missed' && e.change.kind === 'aerobic').length;
@@ -187,7 +199,7 @@ function layout(x: Input, world: World, level: Level) {
   for (let week = now; week < settings.weeks; week++) {
     const from = shiftDay(settings.start, week * 7);
     const days = Array.from({ length: 7 }, (_, i) => shiftDay(from, i));
-    const wanted = runs ? weekTypes(runs, week, world.aerobic[runs.id]!.week) : [];
+    const wanted = runs ? weekTypes(runs, week, world.aerobic[runs.id]!.week, inRacePhase(week, settings.weeks) && raceNow(runs, world.aerobic[runs.id]!.anchor) !== null) : [];
     const most = lifts.length ? Math.max(...lifts.map((t) => t.perWeek)) : 0;
     const matches = days.filter((d) => isMatch(x.outside.calendar, d)).length;
     const team = days.filter((d) => x.outside.calendar.teamDays.includes(weekdayOf(d))).length;
@@ -345,10 +357,12 @@ function project(x: Input, start: World, slots: Planned[], ready: Ready[]): Plan
     if (late && !notes.includes('recovery')) notes.push('recovery');
     const day: PlannedDay = { key: `${s.kind}-${seen[s.kind]++}`, day: s.day, slot: s.slot, week: weekOf(x.settings.start, s.day), kind: s.kind, exact, strength: [], aerobic: null, notes };
     if (s.kind === 'strength') {
-      for (const t of x.tracks.filter(isStrength).filter((y) => s.tracks.includes(y.id))) {
+      const lifts = x.tracks.filter(isStrength).filter((y) => s.tracks.includes(y.id) && !strength[y.id]!.stopped);
+      const doses = fitTime(lifts.map((t) => strengthDose(t, strength[t.id]!, x.settings, s.day, easy, shareOf(t, x.tracks))), x.settings.sessionMinutes);
+      if (doses.some((d) => d.tight)) push(notes, 'time');
+      for (const [i, t] of lifts.entries()) {
         const state = strength[t.id]!;
-        if (state.stopped) continue;
-        let dose: StrengthDose = strengthDose(t, state, x.settings, s.day, easy);
+        let dose: StrengthDose = doses[i]!;
         const own = exact ? manual(t.id) : undefined;
         if (own?.type === 'manual') {
           dose = { ...dose, load: own.load ?? dose.load, sets: own.sets ?? dose.sets, reps: own.reps ?? dose.reps };
@@ -359,7 +373,7 @@ function project(x: Input, start: World, slots: Planned[], ready: Ready[]): Plan
         if (keptAfter(state.last, s.day) < 1 && exact) push(notes, 'afterBreak');
         day.strength.push({ trackId: t.id, dose });
         const real = start.strength[t.id]!.max.value * (1 + growth(t, s.day, x.today));
-        strength[t.id] = afterStrength(t, state, dose, { sets: performed(t, state, dose, real, x.settings), pain: 0 }, x.settings, { tired: false, symptoms: false, day: s.day }).state;
+        strength[t.id] = afterStrength(t, state, dose, { sets: performed(t, state, dose, real, x.settings), pain: 0 }, x.settings, { tired: false, symptoms: false, day: s.day, room: shareOf(t, x.tracks) }).state;
       }
       if (!day.strength.length) {
         seen.strength--;
@@ -375,7 +389,9 @@ function project(x: Input, start: World, slots: Planned[], ready: Ready[]): Plan
       }
       const anchor = start.aerobic[t.id]!.anchor;
       const now: AerobicState = exact || !anchor ? state : { ...state, anchor: { ...anchor, value: anchor.value * (1 + growth(t, s.day, x.today)) } };
-      let dose = aerobicDose(t, now, x.settings, s.day, { types: s.types, index: s.index, share: s.share }, easy);
+      const place = { types: s.types, index: s.index, share: s.share };
+      let dose = aerobicDose(t, now, x.settings, s.day, place, easy);
+      if (x.settings.sessionMinutes && aerobicDose(t, now, { ...x.settings, sessionMinutes: null }, s.day, place, easy).minutes > dose.minutes) push(notes, 'time');
       const own = exact ? manual(t.id) : undefined;
       if (own?.type === 'manual' && own.minutes && !dose.work) {
         dose = { ...dose, metres: dose.metres && Math.round((dose.metres * own.minutes) / dose.minutes / 100) * 100, minutes: own.minutes };
@@ -418,6 +434,24 @@ export function forecast(x: Input, world: World, t: Track): ForecastPoint[] {
   });
 }
 
+/** `real`: usual growth is enough. `bold`: growth has to be faster than usual. `short`: outside the range of the forecast. */
+export type Verdict = 'done' | 'real' | 'bold' | 'short';
+export interface TargetView { verdict: Verdict; target: number; /** Weeks of usual growth to the target. Null: more than three years. */ weeks: number | null }
+const FAR = 156;
+/** Compares the wanted result with the forecast for the end of the plan. The plan itself does not depend on it. */
+export function targetOf(x: Input, world: World, t: Track): TargetView | null {
+  const points = forecast(x, world, t);
+  const [now, end] = [points[0], points.at(-1)];
+  if (!t.target || t.goal === 'maintain' || !now || !end) return null;
+  if (isAerobic(t) && !raceNow(t, world.aerobic[t.id]?.anchor)) return null;
+  // Both sides in kilograms on the bar or in the speed held for 40 minutes
+  const need = isStrength(t) ? t.target : anchorForRace(t.raceMetres!, t.target);
+  const own = isStrength(t) ? world.strength[t.id]!.max.value - now.value : 0;
+  const verdict = now.value >= need ? 'done' : end.value >= need ? 'real' : end.high >= need ? 'bold' : 'short';
+  const weeks = Array.from({ length: FAR + 1 }, (_, i) => i).find((i) => (now.value + own) * (1 + growth(t, shiftDay(x.today, i * 7), x.today)) - own >= need);
+  return { verdict, target: t.target, weeks: weeks ?? null };
+}
+
 /** Days for the next two weeks that the app has promised. */
 export const agendaOf = (plan: Plan, today: string) => plan.days.filter((d) => daysBetween(today, d.day) < 14).map((d) => ({ day: d.day, kind: d.kind }));
 /** Days that a session may be moved to: no match and no other training, unless two a day are allowed. */
@@ -426,8 +460,8 @@ export const moveDays = (x: Input, plan: Plan, s: PlannedDay) => Array.from({ le
 /** The forecast as it was on the first day of the cycle. The chart compares it with what really happened. */
 export function firstForecast(x: Input, t: Track): ForecastPoint[] {
   const from = startDay(t) > x.settings.start ? startDay(t) : x.settings.start;
-  const then: Input = { ...x, today: from, now: evening(from), logs: x.logs.filter((l) => l.day < from), changes: x.changes.filter((c) => c.day < from) };
-  return forecast(then, replay(then), t);
+  const then: Input = { ...x, tracks: tracksAt(x, evening(from)), today: from, now: evening(from), logs: x.logs.filter((l) => l.day < from), changes: x.changes.filter((c) => c.day < from) };
+  return forecast(then, replay(then), then.tracks.find((y) => y.id === t.id) ?? t);
 }
 /** Estimates of the maximum or of the threshold that came from real results. One a day. */
 export function facts(x: Input, t: Track): { day: string; value: number }[] {

@@ -1,8 +1,9 @@
 import { shiftDay, weekdayOf } from '@/aerobic/core/days';
 import { isMatch } from '@/aerobic/core/plan';
-import { isHard } from './aerobic';
-import { type Input, type Plan, startDay } from './engine';
+import { distanceOf, isHard } from './aerobic';
+import { type Input, type Plan, startDay, targetOf, type TargetView } from './engine';
 import { weekOf } from './schedule';
+import { partners } from './strength';
 import type { AerobicTrack, Decision, PgLog, PlannedDay, SessionNote, StrengthDose, Track } from './types';
 
 /** Everything that stands on one day, done or planned. */
@@ -72,9 +73,35 @@ export function weekSums(x: Input, plan: Pick<Plan, 'days' | 'week'>): WeekSum[]
   });
 }
 
+/** The target next to the plan. Speed alone is not enough for a long race: `thin` means that the plan has less running than the study asks for. */
+export function judge(x: Input, plan: Pick<Plan, 'days' | 'world'>, t: Track): (TargetView & { thin: boolean }) | null {
+  const view = targetOf(x, plan.world, t);
+  const far = t.kind === 'aerobic' ? farRun(plan, t) : null;
+  if (!view) return null;
+  const thin = !!far && !far.enough && (view.verdict === 'real' || view.verdict === 'done');
+  return { ...view, thin, verdict: thin ? 'bold' : view.verdict };
+}
+
 export type Story =
-  | { kind: 'strength'; maintain: boolean; mixed: boolean; from: StrengthDose; to: StrengthDose }
-  | { kind: 'aerobic'; maintain: boolean; from: number; to: number; easy: number; all: number; taper: boolean };
+  | { kind: 'strength'; maintain: boolean; mixed: boolean; from: StrengthDose; to: StrengthDose; /** Other goals for the same muscles. */ shared: string[] }
+  | { kind: 'aerobic'; maintain: boolean; from: number; to: number; easy: number; all: number; taper: boolean; paced: boolean; far: FarRun | null };
+/** The largest week and the longest run of the plan, kilometres, next to what faster runners did in the study (Fokkema 2020). */
+export interface FarRun { week: number; longest: number; study: { week: number; longest: number }; enough: boolean }
+const STUDY = { half: { week: 32, longest: 21 }, marathon: { week: 40, longest: 25 } } as const;
+function farRun(plan: Pick<Plan, 'days'>, t: AerobicTrack): FarRun | null {
+  const d = distanceOf(t);
+  if (t.activity !== 'run' || (d !== 'half' && d !== 'marathon')) return null;
+  const weeks = new Map<number, number>();
+  let longest = 0;
+  for (const { week, aerobic } of plan.days) {
+    const km = (aerobic?.dose.metres ?? 0) / 1000;
+    weeks.set(week, (weeks.get(week) ?? 0) + km);
+    longest = Math.max(longest, km);
+  }
+  const week = Math.max(0, ...weeks.values());
+  const study = STUDY[d];
+  return longest ? { week: Math.round(week), longest: Math.round(longest), study, enough: week >= study.week && longest >= study.longest } : null;
+}
 /** How the load of one goal changes from now to the end of the plan. Lighter sessions do not count as the end point. */
 export function storyOf(x: Input, plan: Pick<Plan, 'days' | 'week'>, t: Track): Story | null {
   if (t.kind === 'strength') {
@@ -82,10 +109,10 @@ export function storyOf(x: Input, plan: Pick<Plan, 'days' | 'week'>, t: Track): 
     const first = doses[0];
     if (!first) return null;
     const same = doses.filter((d) => d.variant === first.variant);
-    return { kind: 'strength', maintain: t.goal === 'maintain', mixed: new Set(doses.map((d) => d.variant)).size > 1, from: first, to: same.at(-1)! };
+    return { kind: 'strength', maintain: t.goal === 'maintain', mixed: new Set(doses.map((d) => d.variant)).size > 1, from: first, to: same.at(-1)!, shared: partners(t, x.tracks).filter((y) => y.id !== t.id).map((y) => y.id) };
   }
   const own = plan.days.filter((d) => d.aerobic);
   if (!own.length) return null;
   const left = weekSums(x, plan).filter((w) => !w.past);
-  return { kind: 'aerobic', maintain: t.goal === 'maintain', from: left[0]!.minutes, to: Math.max(...left.map((w) => w.minutes)), easy: own.filter((d) => !isHard(d.aerobic!.dose.type)).length, all: own.length, taper: t.goal === 'race' && x.settings.weeks >= 8 };
+  return { kind: 'aerobic', maintain: t.goal === 'maintain', from: left[0]!.minutes, to: Math.max(...left.map((w) => w.minutes)), easy: own.filter((d) => !isHard(d.aerobic!.dose.type)).length, all: own.length, taper: t.goal === 'race' && x.settings.weeks >= 8, paced: own.some((d) => d.aerobic!.dose.type === 'pace'), far: farRun(plan, t) };
 }
