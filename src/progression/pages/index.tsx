@@ -1,6 +1,7 @@
 import { Route, Switch } from 'wouter';
 import { NotFound } from '@/pages/NotFound';
 import { ProgressionProvider } from '../ui/useProgression';
+import { Calculator } from './Calculator';
 import { Dashboard } from './Dashboard';
 import { AerobicForm, ResultForm, StrengthForm } from './Forms';
 import { LogPage } from './LogPage';
@@ -17,6 +18,7 @@ export default function Progression() {
     <ProgressionProvider>
       <Switch>
         <Route path="/progression"><Dashboard /></Route>
+        <Route path="/progression/new"><Calculator /></Route>
         <Route path="/progression/new/strength"><StrengthForm /></Route>
         <Route path="/progression/new/aerobic"><AerobicForm /></Route>
         <Route path="/progression/session/:key">{(p) => <SessionPage key={p.key} id={p.key} />}</Route>

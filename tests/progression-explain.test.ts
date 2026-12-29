@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { shiftDay } from '@/aerobic/core/days';
 import { isHard } from '@/progression/core/aerobic';
 import { buildPlan } from '@/progression/core/engine';
-import { dayInfo, lastDecision, weekSums, whyDay } from '@/progression/core/explain';
+import { dayInfo, lastDecision, storyOf, weekSums, whyDay } from '@/progression/core/explain';
 import type { AerobicTrack, StrengthTrack } from '@/progression/core/types';
-import { input, lift, live, run, START } from './athlete';
+import { input, lift, live, run, settings, START } from './athlete';
 
 const starts = [
   input([lift()]), input([run()]), input([lift(), run()]), input([lift({ perWeek: 3 }), run({ perWeek: 4, level: 'trained' })]),
@@ -69,5 +69,30 @@ describe('weeks of the whole plan', () => {
     const only = (t: StrengthTrack | AerobicTrack) => { const x = input([t]); return weekSums(x, buildPlan(x)); };
     expect(only(lift()).every((w) => w.minutes === 0 && w.kilos > 0)).toBe(true);
     expect(only(run()).every((w) => w.kilos === 0 && w.lifts === 0 && w.minutes > 0)).toBe(true);
+  });
+});
+
+describe('the story of the plan', () => {
+  it('names loads that are really in the plan', () => {
+    for (const weeks of [4, 8, 12, 24, 52] as const) {
+      for (const t of [lift(), lift({ goal: 'muscle' }), lift({ goal: 'power' }), lift({ goal: 'maintain' })]) {
+        const x = input([t], { settings: settings({ weeks }) });
+        const plan = buildPlan(x);
+        const s = storyOf(x, plan, t);
+        if (s?.kind !== 'strength') throw new Error('no story');
+        const doses = plan.days.flatMap((d) => d.strength.map((e) => e.dose));
+        expect(doses).toContain(s.from);
+        expect(doses).toContain(s.to);
+        expect(s.from.variant).toBe(s.to.variant);
+        if (t.goal !== 'maintain') expect(s.to.load, `${t.goal} ${weeks}`).toBeGreaterThanOrEqual(s.from.load);
+      }
+      const x = input([run()], { settings: settings({ weeks }) });
+      const plan = buildPlan(x);
+      const s = storyOf(x, plan, x.tracks[0]!);
+      if (s?.kind !== 'aerobic') throw new Error('no story');
+      expect(s.to).toBeGreaterThanOrEqual(s.from);
+      expect(s.easy / s.all).toBeGreaterThan(0);
+      expect(s.easy).toBeLessThanOrEqual(s.all);
+    }
   });
 });

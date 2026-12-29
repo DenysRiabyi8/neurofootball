@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react';
+import { useLocation } from 'wouter';
 import { db } from '@/database/db';
 import { useData } from '@/hooks/useData';
 import { EXERCISES } from '@/strength/core/exercises';
@@ -43,6 +44,12 @@ export function useProgression() {
   return d;
 }
 export const useP = () => (useData().prefs.lang === 'en' ? en : uk);
+
+/** One step back, or the plan when the page was opened by its address. */
+export function useBack() {
+  const [, go] = useLocation();
+  return () => (history.length > 1 ? history.back() : go('/progression'));
+}
 
 /** Name of a track in the language of the interface. */
 export function useNames() {

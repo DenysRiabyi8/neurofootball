@@ -2,13 +2,15 @@ import { Activity, ChevronDown, Dumbbell, Flag, Goal, Moon, Users } from 'lucide
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { shiftDay } from '@/aerobic/core/days';
+import { Why, WhyList } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
-import { cx, PageHead, Segmented } from '@/design-system/ui';
-import { dayInfo, type WeekSum, weekSums } from '../core/explain';
+import { cx, PageHead, Section, Segmented } from '@/design-system/ui';
+import { dayInfo, storyOf, type WeekSum, weekSums } from '../core/explain';
 import { weekOf } from '../core/schedule';
 import { isDay } from '../core/validate';
 import { Hold } from '../ui/parts';
-import { useP, useProgression } from '../ui/useProgression';
+import { useShow } from '../ui/show';
+import { useNames, useP, useProgression } from '../ui/useProgression';
 import { useWhy } from '../ui/useWhy';
 
 /** The whole cycle on one screen: how the load grows, then the weeks, then the days of one week. */
@@ -19,7 +21,9 @@ export function PlanPage() {
   const { input, plan, today, hold } = useProgression();
   const [, go] = useLocation();
   const asked = new URLSearchParams(useSearch()).get('day');
-  const [open, setOpen] = useState(() => weekOf(input.settings.start, asked && isDay(asked) ? asked : today));
+  // Until a week is tapped the open one follows the plan, which may have just got a new start
+  const [tapped, setOpen] = useState<number | null>(null);
+  const open = tapped ?? weekOf(input.settings.start, asked && isDay(asked) ? asked : today);
   const weeks = useMemo(() => weekSums(input, plan), [input, plan]);
   const [both, lift] = [new Set(input.tracks.map((t) => t.kind)).size > 1, input.tracks[0]?.kind === 'strength'];
   const [kind, setKind] = useState<'minutes' | 'kilos'>(input.tracks.some((t) => t.kind === 'aerobic') ? 'minutes' : 'kilos');
@@ -33,7 +37,8 @@ export function PlanPage() {
           {both && <div className="mt-4"><Segmented label={x.show} value={kind} onChange={setKind} options={[{ value: 'minutes', label: p.kinds.aerobic }, { value: 'kilos', label: p.kinds.strength }]} /></div>}
           <Bars weeks={weeks} kind={both ? kind : lift ? 'kilos' : 'minutes'} open={open} />
           <p className="mt-4 text-[15px] leading-relaxed text-muted">{x.note}</p>
-          <ol className="mt-4 border-t border-line">
+          <Reasons checks={weeks.filter((w) => w.check && !w.past).map((w) => w.week + 1)} />
+          <ol className="mt-7 border-t border-line">
             {weeks.map((w) => (
               <li key={w.week} className="border-b border-line">
                 <button type="button" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? -1 : w.week)} className={cx('flex min-h-17 w-full items-center gap-3 py-2.5 text-left leading-snug', w.past && 'text-muted')}>
@@ -48,6 +53,33 @@ export function PlanPage() {
         </>
       )}
     </main>
+  );
+}
+
+function Reasons({ checks }: { checks: number[] }) {
+  const p = useP();
+  const x = p.story;
+  const f = useFormat();
+  const show = useShow();
+  const name = useNames();
+  const { input, plan } = useProgression();
+  const items = input.tracks.flatMap((t) => {
+    const s = storyOf(input, plan, t);
+    if (!s) return [];
+    const grows = s.kind === 'strength' ? s.to.volume !== s.from.volume || s.to.load > s.from.load : s.to > s.from * 1.05;
+    const text = s.maintain ? [x.maintain]
+      : s.kind === 'strength' && t.kind === 'strength' ? [grows && s.to.load >= s.from.load ? x.lift(show.lift(t, s.from), show.lift(t, s.to)) : x.liftSame, s.to.sets > s.from.sets && x.sets, s.mixed && x.mixed, grows && input.settings.weeks >= 24 && x.slower]
+        : s.kind === 'aerobic' ? [grows ? x.run(f.num(s.from), f.num(s.to)) : x.runSame, s.easy > 0 && x.easy(s.easy, s.all), s.taper && x.taper] : [];
+    return [{ id: t.id, title: name(t), text: text.filter(Boolean).join(' '), icon: t.kind === 'strength' ? Dumbbell : Activity }];
+  });
+  if (!items.length) return null;
+  return (
+    <Section title={x.title}>
+      <WhyList>
+        {items.map((i) => <Why key={i.id} icon={i.icon} title={i.title}>{i.text}</Why>)}
+        {!!checks.length && <Why icon={Flag} title={x.checks}>{x.checksText(checks.join(', '))}</Why>}
+      </WhyList>
+    </Section>
   );
 }
 

@@ -44,6 +44,9 @@ async function addRun(page: Page, time = '25:00') {
 }
 const create = async (page: Page) => {
   await btn(page, 'Створити план').click();
+  await expect(page).toHaveURL(/\/progression\/plan$/);
+  await expect(page.getByRole('heading', { name: 'Чому план саме такий' })).toBeVisible();
+  await btn(page, 'Назад').click();
   await expect(page).toHaveURL(/\/progression$/);
 };
 
@@ -114,10 +117,6 @@ test('running and strength share one calendar', async ({ page }) => {
   await addRun(page);
   await shot(page, 'form-run');
   await create(page);
-  await btn(page, 'Додати').click();
-  await expect(btn(page, 'Додати силову вправу')).toBeVisible();
-  await expect(btn(page, 'Додати біг або інше кардіо')).toHaveCount(0);
-  await page.keyboard.press('Escape');
   await shot(page, 'dash-both');
   await btn(page, 'Почати').click();
   await page.getByText('Докладніше', { exact: true }).click();
@@ -182,6 +181,46 @@ test('impossible and contradicting results are refused', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('поза можливими');
 });
 
+test('the calculator opens from the training page and plans for the chosen term', async ({ page }) => {
+  await page.goto('/training');
+  await page.getByRole('link', { name: /Калькулятор прогресії/ }).click();
+  await expect(h1(page)).toHaveText('Калькулятор прогресії');
+  await shot(page, 'calculator');
+  await page.getByRole('link', { name: /Силова вправа/ }).click();
+  await page.getByLabel('Вправа').selectOption('own');
+  await page.getByLabel('Назва').fill('Тяга в машині');
+  await page.getByLabel('Вага, кг', { exact: true }).fill('60');
+  await next(page);
+  await next(page);
+  await page.getByRole('radio', { name: '8', exact: true }).click();
+  await shot(page, 'term');
+  await next(page);
+  await healthy(page);
+  await btn(page, 'Створити план').click();
+  await expect(h1(page)).toHaveText('План на 8 тижнів');
+  await expect(page.getByRole('button', { name: /^(Цей тиждень|Тиждень)/ })).toHaveCount(8);
+  await expect(page.getByText(/^Від .+ кг до .+ кг\. Спершу додаються повтори/)).toBeVisible();
+
+  // Two weeks later a run joins the plan, or restarts it with another term
+  await page.clock.setFixedTime(new Date('2027-01-12T10:00:00'));
+  await page.goto('/progression/new/aerobic');
+  await page.getByLabel('Дистанція, м', { exact: true }).first().fill('3000');
+  await page.getByLabel(/^Час/).first().fill('14:00');
+  await next(page);
+  await next(page);
+  await expect(page.getByText(/Зараз тиждень 3 з 8/)).toBeVisible();
+  await page.getByRole('radio', { name: '24', exact: true }).click();
+  await expect(page.getByText(/почнеться від сьогодні й триватиме 24 тижні/)).toBeVisible();
+  await next(page);
+  await btn(page, 'Створити план').click();
+  await expect(h1(page)).toHaveText('План на 24 тижні');
+  await expect(page.getByRole('button', { name: /^Цей тиждень/ })).toContainText('12 січ');
+  await expect(page.getByText(/хвилин на тиждень\. Спершу зростає обсяг/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Цей тиждень/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(/може довго не змінюватися/)).toBeVisible();
+  await shot(page, 'plan-24');
+});
+
 test('the whole plan is a list of weeks', async ({ page }) => {
   await addSquat(page);
   await create(page);
@@ -244,7 +283,7 @@ test('marks, settings, science and English', async ({ page }) => {
   await page.goto('/profile');
   await page.getByRole('radio', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  for (const path of ['', '/plan', '/recovery', '/settings', '/science', '/new/strength', '/new/aerobic']) {
+  for (const path of ['', '/new', '/plan', '/recovery', '/settings', '/science', '/new/strength', '/new/aerobic']) {
     await page.goto(`/progression${path}`);
     await expect(h1(page)).toBeVisible();
     expect(await page.locator('main').innerText(), path).not.toMatch(/[а-яіїєґ]/i);
@@ -259,7 +298,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     await addRun(page);
     await create(page);
     const keys = await page.getByRole('link').evaluateAll((xs) => xs.map((x) => x.getAttribute('href')!).filter((h) => h.includes('/track/')));
-    for (const path of ['/progression', '/progression/plan', '/progression/recovery', '/progression/settings', '/progression/science', '/progression/new/strength', '/progression/session/strength-0', '/progression/session/aerobic-0', '/progression/log/strength-0', '/progression/log/aerobic-0', ...keys]) {
+    for (const path of ['/progression', '/progression/new', '/progression/plan', '/progression/recovery', '/progression/settings', '/progression/science', '/progression/new/strength', '/progression/session/strength-0', '/progression/session/aerobic-0', '/progression/log/strength-0', '/progression/log/aerobic-0', ...keys]) {
       await page.goto(path);
       await expect(h1(page)).toBeVisible();
       await page.clock.runFor(300);

@@ -26,7 +26,7 @@ export const en: PgText = {
 
   dashboard: {
     introTitle: 'Training calculator', steps: ['Enter your result: a weight or a time over a distance', 'Get a ready plan for several weeks', 'Record your sessions, and the plan adapts'],
-    restToday: 'Rest today', doneToday: 'All done for today', tomorrow: 'Tomorrow', start: 'Start', add: 'Add', addTitle: 'What to add?', allReady: 'Ready for hard work', notReady: (to) => `Hard training is better after ${to}`,
+    restToday: 'Rest today', doneToday: 'All done for today', tomorrow: 'Tomorrow', start: 'Start', add: 'Add', allReady: 'Ready for hard work', notReady: (to) => `Hard training is better after ${to}`,
     addStrength: 'Add a strength exercise', addAerobic: 'Add running or other cardio', settings: 'Settings',
     today: 'Today', open: 'View', log: 'Record the result', early: 'Do it today',
     readyFrom: (from, to) => `easy from ${from}, hard after ${to}`, readyHard: (to) => `easy is fine now, hard after ${to}`, readyText: 'This is an approximate time based on the type of load, your marks and your history. No formula knows the exact moment.',
@@ -41,9 +41,10 @@ export const en: PgText = {
   health: 'Health', healthNeed: 'Answer the three health questions',
 
   form: {
-    stepTitles: ['Your result', 'Goal and experience', 'When you train', 'All set'], stepOf: (n, all) => `Step ${n} of ${all}`, next: 'Next',
+    term: 'How many weeks', termRestart: (n) => `The whole plan will start today and last ${n}. Your history and current weights stay.`, termJoin: (n, all) => `The new goal joins your plan. Now it is week ${n} of ${all}.`,
+    stepTitles: ['Your result', 'Goal and experience', 'Term and days', 'All set'], stepOf: (n, all) => `Step ${n} of ${all}`, next: 'Next',
     strengthTitle: 'Strength exercise', aerobicTitle: 'Cardio', result: 'Your result', resultStrength: 'The last hard set you remember well.', resultAerobic: 'Your best all-out result from the last two months.',
-    exercise: 'Exercise', ownExercise: 'My own exercise', name: 'Name', region: 'What it trains', loadType: 'Weight', loads: { bar: 'Barbell or machine', hand: 'In one hand', belt: 'Added to body' },
+    exercise: 'Exercise', ownExercise: 'Another exercise, I will name it', name: 'Name', region: 'What it trains', loadType: 'Weight', loads: { bar: 'Barbell or machine', hand: 'In one hand', belt: 'Added to body' },
     weight: 'Weight, kg', reps: 'Reps', rir: 'How many more reps could you do', rirUnknown: 'Not sure', goal: 'Goal', level: 'Experience', perWeek: 'Times a week', days: 'Available days', step: 'Smallest weight step',
     precise: 'More precise', preciseNote: 'Optional. More data makes the forecast narrower.', sets: 'How many such sets', max: 'Tested one-rep maximum, kg', bodyMass: 'Body mass, kg',
     activity: 'Type', distance: 'Distance, m', time: 'Time', timeHint: 'min:s or h:min:s', watts: 'Average power, W', second: 'Second result', secondNote: 'Two results of different length, from 2 to 20 minutes, show the threshold more precisely.', noResult: 'No result', noResultNote: 'The plan will use time, heart rate and effort.',
@@ -95,6 +96,15 @@ export const en: PgText = {
     title: (n) => `Plan for ${n}`, show: 'What to show', thisWeek: 'This week', week: (n) => `Week ${n}`, upTo: (kg) => `up to ${kg} kg`, lifts: (n) => plural(n, 'strength session', 'strength sessions'), cardio: (n) => `cardio ${n} min`,
     check: 'result check', barsMinutes: 'Cardio minutes a week', barsKilos: 'Lifted in a week, kg', rest: 'Rest', done: 'Done', match: 'Match', team: 'Team training', other: 'Session from another section',
     note: 'Only the nearest sessions are exact. The rest is a forecast and changes with your records.',
+  },
+  calculator: {
+    title: 'Progression calculator', intro: 'Enter one result and choose the term. You get a plan with progression and the reasons behind it.', which: 'Which result do you know?',
+    strength: 'Strength exercise', strengthNote: 'Any: weight and reps', aerobic: 'Running or other cardio', aerobicNote: 'Any distance and time', already: 'Already in the plan', alreadyNote: 'Enter a new result or change the goal',
+  },
+  story: {
+    title: 'Why the plan looks like this', lift: (from, to) => `From ${from} to ${to}. Reps grow first, then the weight, in small steps.`, liftSame: 'The load hardly changes, because for this goal quality matters more.', sets: 'Later sets are added too.', slower: 'Strength grows slower with time, so in a long plan the weight may stay the same for a while.', mixed: 'Harder and easier sessions alternate to leave more recovery between the hard ones.',
+    run: (from, to) => `From ${from} to ${to} minutes a week. Volume grows first, speed later.`, runSame: 'The minutes a week stay about the same as at the start.', easy: (n, all) => `Easy sessions: ${n} of ${all}. They build endurance and leave energy for the hard ones.`, taper: 'The last two weeks are lighter, so you reach the distance fresh.',
+    maintain: 'The goal is to maintain, so the load does not grow without a need.', checks: 'Result check', checksText: (list) => `Week ${list}. The new result corrects the numbers that follow.`,
   },
   why: {
     strength: { base: 'Makes your muscles stronger and your technique steadier.', heavy: 'Teaches you to lift more.', medium: 'Keeps your strength up without extra fatigue.', volume: 'More reps give your muscles more work to grow.', fast: 'Teaches you to use strength fast, as in a sprint or a jump.', maintain: 'Keeps the strength you already have.' },

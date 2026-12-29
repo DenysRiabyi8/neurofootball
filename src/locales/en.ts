@@ -156,6 +156,7 @@ export const en: Dict = {
     strength: 'Strength', strengthNote: 'In the gym, with dumbbells or at home',
     solo: 'Solo simulator', soloNote: 'Game situations for training alone',
     reactive: 'Reactive football', reactiveNote: 'Seven exercises for quick decisions',
+    calculator: 'Progression calculator', calculatorNote: 'Enter a result and get a plan for your term',
     intervals: 'My intervals', intervalsNote: 'A timer with your own intervals',
     allPrograms: 'All programs', programCount: (n) => `All ${n}`, startProgram: 'Start program', restBetween: 'Rest between exercises', duplicate: 'Use as a base',
   },

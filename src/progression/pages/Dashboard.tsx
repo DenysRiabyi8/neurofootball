@@ -1,11 +1,10 @@
 import { Activity, BookOpen, CalendarDays, Check, Dumbbell, Goal, HeartPulse, Moon, Plus, Settings2, Timer, X } from 'lucide-react';
-import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { shiftDay } from '@/aerobic/core/days';
 import { Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
-import { Button, cx, IconButton, Section, Sheet } from '@/design-system/ui';
+import { Button, cx, IconButton, Section } from '@/design-system/ui';
 import { dayKey } from '@/utils/date';
 import { barMax, EARLY, evening, type Plan } from '../core/engine';
 import { type DayInfo, dayInfo } from '../core/explain';
@@ -23,14 +22,13 @@ export function Dashboard() {
   const why = useWhy();
   const { input, plan, today, hold } = useProgression();
   const [, go] = useLocation();
-  const [adding, setAdding] = useState(false);
   const { tracks, settings } = input;
   const active = !!tracks.length && !hold && today <= plan.end;
   const [next, ...later] = plan.days.filter((x) => x.exact);
   const add = (
     <div className="mt-4 grid gap-3">
       <Button onClick={() => go('/progression/new/strength')}><Dumbbell size={20} aria-hidden />{d.addStrength}</Button>
-      {!tracks.some((t) => t.kind === 'aerobic') && <Button variant="outline" onClick={() => go('/progression/new/aerobic')}><Timer size={20} aria-hidden />{d.addAerobic}</Button>}
+      <Button variant="outline" onClick={() => go('/progression/new/aerobic')}><Timer size={20} aria-hidden />{d.addAerobic}</Button>
     </div>
   );
   return (
@@ -63,11 +61,10 @@ export function Dashboard() {
       </nav>
 
       {!!tracks.length && (
-        <Section title={d.tracks} action={!hold && <button type="button" onClick={() => setAdding(true)} className="flex min-h-12 items-center gap-1.5 px-1 font-semibold text-violet-ink"><Plus size={20} aria-hidden />{d.add}</button>}>
+        <Section title={d.tracks} action={!hold && <Link href="/progression/new" className="flex min-h-12 items-center gap-1.5 px-1 font-semibold text-violet-ink"><Plus size={20} aria-hidden />{d.add}</Link>}>
           {tracks.map((t) => <TrackRow key={t.id} id={t.id} />)}
         </Section>
       )}
-      <Sheet open={adding} onClose={() => setAdding(false)} title={d.addTitle}>{add}</Sheet>
     </main>
   );
 }

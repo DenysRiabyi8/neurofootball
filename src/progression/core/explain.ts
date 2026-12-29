@@ -3,7 +3,7 @@ import { isMatch } from '@/aerobic/core/plan';
 import { isHard } from './aerobic';
 import { type Input, type Plan, startDay } from './engine';
 import { weekOf } from './schedule';
-import type { AerobicTrack, Decision, PgLog, PlannedDay, SessionNote, StrengthDose } from './types';
+import type { AerobicTrack, Decision, PgLog, PlannedDay, SessionNote, StrengthDose, Track } from './types';
 
 /** Everything that stands on one day, done or planned. */
 export interface DayInfo { logs: PgLog[]; planned: PlannedDay[]; match: boolean; team: boolean; other: boolean; missed: boolean }
@@ -70,4 +70,22 @@ export function weekSums(x: Input, plan: Pick<Plan, 'days' | 'week'>): WeekSum[]
       top: Math.max(0, ...sets.filter((s) => s.reps > 0).map((s) => s.load), ...doses.map((d) => d.load)),
     };
   });
+}
+
+export type Story =
+  | { kind: 'strength'; maintain: boolean; mixed: boolean; from: StrengthDose; to: StrengthDose }
+  | { kind: 'aerobic'; maintain: boolean; from: number; to: number; easy: number; all: number; taper: boolean };
+/** How the load of one goal changes from now to the end of the plan. Lighter sessions do not count as the end point. */
+export function storyOf(x: Input, plan: Pick<Plan, 'days' | 'week'>, t: Track): Story | null {
+  if (t.kind === 'strength') {
+    const doses = plan.days.flatMap((d) => d.strength.filter((e) => e.trackId === t.id && !e.dose.light && e.dose.variant !== 'fast').map((e) => e.dose));
+    const first = doses[0];
+    if (!first) return null;
+    const same = doses.filter((d) => d.variant === first.variant);
+    return { kind: 'strength', maintain: t.goal === 'maintain', mixed: new Set(doses.map((d) => d.variant)).size > 1, from: first, to: same.at(-1)! };
+  }
+  const own = plan.days.filter((d) => d.aerobic);
+  if (!own.length) return null;
+  const left = weekSums(x, plan).filter((w) => !w.past);
+  return { kind: 'aerobic', maintain: t.goal === 'maintain', from: left[0]!.minutes, to: Math.max(...left.map((w) => w.minutes)), easy: own.filter((d) => !isHard(d.aerobic!.dose.type)).length, all: own.length, taper: t.goal === 'race' && x.settings.weeks >= 8 };
 }

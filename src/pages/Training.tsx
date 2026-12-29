@@ -1,4 +1,4 @@
-import { ChevronRight, Dumbbell, GitFork, Goal, type LucideIcon, Plus, Repeat, Timer } from 'lucide-react';
+import { Calculator, ChevronRight, Dumbbell, GitFork, Goal, type LucideIcon, Plus, Repeat, Timer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { moduleProgress, reachedLevel } from '@/analytics/stats';
@@ -22,7 +22,7 @@ const Row = ({ href, icon, title, note, end }: { href: string; icon: ReactNode; 
   </li>
 );
 
-/** Everything to train, in three groups. The plan with the calculator has its own tab. */
+/** Everything to train, in three groups. The calculator is here too, its plan lives in its own tab. */
 export function Training() {
   const t = useT();
   const { results, programs } = useData();
@@ -45,6 +45,7 @@ export function Training() {
         <ul>
           <Row href="/aerobic" icon={<Tile icon={Timer} />} title={t.training.running} note={t.training.runningNote} />
           <Row href="/strength" icon={<Tile icon={Dumbbell} />} title={t.training.strength} note={t.training.strengthNote} />
+          <Row href="/progression/new" icon={<Tile icon={Calculator} />} title={t.training.calculator} note={t.training.calculatorNote} />
           <Row href="/intervals" icon={<Tile icon={Repeat} />} title={t.training.intervals} note={t.training.intervalsNote} />
         </ul>
       </Section>

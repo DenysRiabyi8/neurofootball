@@ -16,12 +16,12 @@ import { useS } from '@/strength/ui/useStrength';
 import { uid } from '@/utils/date';
 import { buildPlan, forecast } from '../core/engine';
 import { regionOf } from '../core/recovery';
-import { ACTIVITIES, type Activity, type AerobicGoal, type AerobicTrack, type Effort, type Level, LEVELS, type PgSettings, type StrengthGoal, type StrengthTrack, type Track } from '../core/types';
+import { ACTIVITIES, type Activity, type AerobicGoal, type AerobicTrack, type Cycle, CYCLES, type Effort, type Level, LEVELS, type PgSettings, type StrengthGoal, type StrengthTrack, type Track } from '../core/types';
 import { checkEffort, checkEfforts, checkHeart, checkStrength, checkVolume, farEffort, type InputProblem, parseNumber, parseTime, within } from '../core/validate';
 import { addAerobicResult, addStrengthResult, addTrack, updateTrack } from '../service';
 import { answered, type Health, HealthQuestions, risky, Select, TextField } from '../ui/parts';
 import { useShow } from '../ui/show';
-import { LOADED, useP, useProgression } from '../ui/useProgression';
+import { LOADED, useBack, useP, useProgression } from '../ui/useProgression';
 
 const WEEK: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 const number = (s: string) => (s.trim() ? parseNumber(s) ?? NaN : null);
@@ -89,7 +89,7 @@ function useSave() {
   const [, go] = useLocation();
   const [health, setHealth] = useState<Health>({});
   const [error, setError] = useState('');
-  const save = async (problem: InputProblem | null, run: () => Promise<unknown>, to = '/progression') => {
+  const save = async (problem: InputProblem | null, run: () => Promise<unknown>, to = '/progression/plan') => {
     if (problem) return setError(p.problems[problem]);
     if (!cleared && !answered(health)) return setError(p.healthNeed);
     try {
@@ -104,6 +104,25 @@ function useSave() {
 }
 /** Creating goes in four short steps. A change of an existing goal stays on one page. */
 const STEPS = 4;
+/** The plan is one for all goals. Another term starts it from today, the same one lets a new goal join it. */
+function useTerm() {
+  const { input, plan, today } = useProgression();
+  const { settings, tracks } = input;
+  const [weeks, setWeeks] = useState<Cycle>(settings.weeks);
+  const restart = !!tracks.length && (weeks !== settings.weeks || today > plan.end);
+  return { weeks, setWeeks, restart, joins: !!tracks.length && !restart, patch: { weeks, ...(restart && { start: today }) } };
+}
+function Term({ term }: { term: ReturnType<typeof useTerm> }) {
+  const p = useP();
+  const x = p.form;
+  const { plan } = useProgression();
+  return (
+    <Section title={x.term}>
+      <Segmented label={x.term} value={term.weeks} onChange={term.setWeeks} options={CYCLES.map((n) => ({ value: n, label: String(n) }))} />
+      <p className="mt-2 text-[14px] leading-relaxed text-muted">{term.restart ? x.termRestart(p.weeks(term.weeks)) : term.joins ? x.termJoin(plan.week + 1, term.weeks) : p.weeks(term.weeks)}</p>
+    </Section>
+  );
+}
 function useSteps(whole: boolean, problems: (InputProblem | null)[], fail: (p: InputProblem) => void) {
   const [step, setStep] = useState(0);
   const last = whole || step === STEPS - 1;
@@ -136,8 +155,9 @@ export function StrengthForm({ id }: { id?: string }) {
   const f = useFormat();
   const { input, raw } = useProgression();
   const old = input.tracks.find((t): t is StrengthTrack => t.id === id && t.kind === 'strength');
-  const [, go] = useLocation();
   const { save, error, clear, fail, questions } = useSave();
+  const back = useBack();
+  const term = useTerm();
   const [newId] = useState(uid);
   const [createdAt] = useState(() => Date.now());
   const taken = input.tracks.flatMap((t) => (t.kind === 'strength' && t.id !== id && t.exerciseId ? [t.exerciseId] : []));
@@ -175,7 +195,7 @@ export function StrengthForm({ id }: { id?: string }) {
     id: old?.id ?? newId, kind: 'strength', createdAt: old?.createdAt ?? createdAt, exerciseId: exercise === 'own' ? null : exercise, name: exercise === 'own' ? name.trim() : '', region: exercise === 'own' ? region : regionOf(exercise),
     load, level, goal, perWeek, step, result: old?.result ?? result, max: old ? old.max : tested,
   };
-  const settings: PgSettings = { ...input.settings, days, bodyMass: mass && within('bodyMass', mass) ? mass : input.settings.bodyMass };
+  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), days, bodyMass: mass && within('bodyMass', mass) ? mass : input.settings.bodyMass };
   const submit = () => save(problem, async () => {
     if (old) {
       await updateTrack(db, track);
@@ -185,7 +205,7 @@ export function StrengthForm({ id }: { id?: string }) {
 
   return (
     <main className="screen pb-40!" onChange={clear}>
-      <PageHead title={old ? p.track.edit : x.strengthTitle} onBack={() => (old ? history.back() : steps.first ? go('/progression') : steps.back())} />
+      <PageHead title={old ? p.track.edit : x.strengthTitle} onBack={() => (old ? history.back() : steps.first ? back() : steps.back())} />
       {!old && <StepHead step={steps.step} />}
       {!old && steps.on(0) && (
         <div className="mt-5 space-y-5">
@@ -217,6 +237,7 @@ export function StrengthForm({ id }: { id?: string }) {
       )}
       {steps.on(2) && (
         <>
+          {!old && <Term term={term} />}
           <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
           <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
         </>
@@ -272,8 +293,9 @@ export function AerobicForm({ id }: { id?: string }) {
   const { profile: user } = useData();
   const old = input.tracks.find((t): t is AerobicTrack => t.id === id && t.kind === 'aerobic');
   const current = input.tracks.find((t) => t.kind === 'aerobic');
-  const [, go] = useLocation();
   const { save, error, clear, fail, questions } = useSave();
+  const back = useBack();
+  const term = useTerm();
   const [newId] = useState(uid);
   const [createdAt] = useState(() => Date.now());
   const fitness = currentFitness(raw.aeroTests, raw.calendar.hrMax, user.age ? estimatedHrMax(user.age) : null);
@@ -318,7 +340,7 @@ export function AerobicForm({ id }: { id?: string }) {
     // The smallest week the plan can work with
     ...(old ? { efforts: old.efforts, mas: old.mas, vo2max: old.vo2max, weekMinutes: old.weekMinutes, longest: old.longest } : { efforts, mas: masNow, vo2max: vo2Now, weekMinutes: Math.max(volume.weekMinutes || 0, perWeek * 15), longest: Math.max(volume.longest || 0, 15) }),
   };
-  const settings: PgSettings = { ...input.settings, ...hr, days };
+  const settings: PgSettings = { ...input.settings, ...(!old && term.patch), ...hr, days };
   const submit = () => save(problem, async () => {
     if (old) {
       await updateTrack(db, track);
@@ -328,7 +350,7 @@ export function AerobicForm({ id }: { id?: string }) {
 
   return (
     <main className="screen pb-40!" onChange={clear}>
-      <PageHead title={old ? p.track.edit : x.aerobicTitle} onBack={() => (old ? history.back() : steps.first ? go('/progression') : steps.back())} />
+      <PageHead title={old ? p.track.edit : x.aerobicTitle} onBack={() => (old ? history.back() : steps.first ? back() : steps.back())} />
       {!old && <StepHead step={steps.step} />}
       {!old && steps.on(0) && (
         <div className="mt-5 space-y-5">
@@ -352,6 +374,7 @@ export function AerobicForm({ id }: { id?: string }) {
       )}
       {steps.on(2) && (
         <>
+          {!old && <Term term={term} />}
           <Section title={x.perWeek}><Segmented label={x.perWeek} value={perWeek} onChange={setPerWeek} options={([1, 2, 3, 4, 5, 6] as const).map((n) => ({ value: n, label: String(n) }))} /></Section>
           <Section title={x.days}><Days label={x.days} value={days} names={a.setup.weekdays} full={a.setup.weekdaysFull} order={WEEK} onChange={setDays} /></Section>
         </>

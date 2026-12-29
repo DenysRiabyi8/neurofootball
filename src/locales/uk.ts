@@ -258,6 +258,7 @@ export const uk = {
     strength: 'Сила', strengthNote: 'Вправи в залі, з гантелями або вдома',
     solo: 'Соло-симулятор', soloNote: 'Ігрові ситуації для тренування наодинці',
     reactive: 'Реактивний футбол', reactiveNote: 'Сім вправ на швидкі рішення',
+    calculator: 'Калькулятор прогресії', calculatorNote: 'Введи результат і отримай план на свій термін',
     intervals: 'Мої інтервали', intervalsNote: 'Таймер із твоїми відрізками',
     allPrograms: 'Усі програми', programCount: (n: number) => `Усі ${n}`, startProgram: 'Почати програму', restBetween: 'Відпочинок між вправами', duplicate: 'Взяти за основу',
   },
