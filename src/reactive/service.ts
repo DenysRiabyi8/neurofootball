@@ -5,6 +5,7 @@ import { challengeDoneByReactive, challengeFor } from '@/gamification/challenge'
 import { playerLevel, totalXp, xpFor } from '@/gamification/xp';
 import type { AchievementId } from '@/types';
 import { dayKey, uid } from '@/utils/date';
+import { refreshSolo } from '@/solo/calendar';
 import { cycleContext, cycleTables, refreshCycle } from './calendar';
 import { ASSESSMENT_VERSION, levelsFromBall, levelsFromScreen } from './core/assessment';
 import { buildCycle } from './core/cycle';
@@ -59,8 +60,8 @@ export { stateOf as itemState };
 export async function saveReactiveSession(db: NeuroDB, x: FinishedSession, now = Date.now()): Promise<ReactiveOutcome | null> {
   const played = x.items.filter((i) => i.rounds.length);
   if (!played.length) return null;
-  return db.transaction('rw', [db.rfiProfile, db.rfiSessions, db.results, db.achievements, db.challenges], async () => {
-    const [profile, history, results, challenges] = await Promise.all([getProfile(db), db.rfiSessions.orderBy('at').toArray(), db.results.toArray(), db.challenges.toArray()]);
+  return db.transaction('rw', [db.rfiProfile, db.rfiSessions, db.sfsSessions, db.results, db.achievements, db.challenges], async () => {
+    const [profile, history, results, challenges, solo] = await Promise.all([getProfile(db), db.rfiSessions.orderBy('at').toArray(), db.results.toArray(), db.challenges.toArray(), db.sfsSessions.toArray()]);
     const rows = rowsOf(history).reverse();
     const lastCognitive = history.at(-1)?.cognitive ?? null;
     const levels = { ...profile.levels[x.mode] };
@@ -91,10 +92,10 @@ export async function saveReactiveSession(db: NeuroDB, x: FinishedSession, now =
 
     const all = [...history, session];
     const known = new Set(await db.achievements.toCollection().primaryKeys());
-    const achievements = achievementProgress(results, all).filter((a) => a.have >= a.need && !known.has(a.id)).map((a) => a.id);
+    const achievements = achievementProgress(results, all, solo).filter((a) => a.have >= a.need && !known.has(a.id)).map((a) => a.id);
     await db.achievements.bulkPut(achievements.map((id) => ({ id, unlockedAt: now })));
-    const before = playerLevel(totalXp([...results, ...history], challenges)).level;
-    const after = playerLevel(totalXp([...results, ...all], challenges) + challengeXp).level;
+    const before = playerLevel(totalXp([...results, ...solo, ...history], challenges)).level;
+    const after = playerLevel(totalXp([...results, ...solo, ...all], challenges) + challengeXp).level;
     // The first result of a level is a start, not a record
     const old = personalBests(rowsOf(history));
     const best = personalBests(rowsOf(all)).filter((b) => b.sessionId === session.id && old.some((o) => o.exercise === b.exercise && o.level === b.level)).map((b) => b.exercise);
@@ -135,6 +136,7 @@ export const createCycle = (db: NeuroDB, x: NewCycle, now = Date.now()) =>
       focus: c.sessions.length ? weakGoals(c.profile, 'ball') : [], complex: readyForChaos(c.profile.levels.ball),
     });
     await db.rfiCycles.put(cycle);
+    await refreshSolo(db, now);
     return cycle;
   });
 export const stopCycle = (db: NeuroDB) => db.rfiCycles.toCollection().modify({ active: false });

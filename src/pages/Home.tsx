@@ -18,18 +18,18 @@ import { dayKey } from '@/utils/date';
 
 export function Home() {
   const t = useT();
-  const { profile, isNew, results, reactive, challenges, prefs } = useData();
+  const { profile, isNew, results, reactive, solo, challenges, prefs } = useData();
   const [, go] = useLocation();
   const today = dayKey();
-  const level = playerLevel(totalXp([...results, ...reactive], challenges));
-  const streak = useMemo(() => currentStreak([...results.map((r) => r.finishedAt), ...reactive.map((s) => s.at)]), [results, reactive]);
+  const level = playerLevel(totalXp([...results, ...reactive, ...solo], challenges));
+  const streak = useMemo(() => currentStreak([...results.map((r) => r.finishedAt), ...reactive.map((s) => s.at), ...solo.map((s) => s.at)]), [results, reactive, solo]);
   const bests = useMemo(() => personalBests(results).slice(0, 3), [results]);
   const daily = dailyProgram(prefs.sessionMinutes);
   const challenge = challenges.find((c) => c.date === today) ?? challengeFor(today);
   const next = recommendedExercise(results);
   const num = new Intl.NumberFormat(prefs.lang === 'uk' ? 'uk-UA' : 'en-GB');
   const cName = challenge.exerciseId ? t.exercises[challenge.exerciseId].name : '';
-  const cText = challenge.kind === 'program' || challenge.kind === 'reactive' ? t.home.challengeText[challenge.kind] : challenge.kind === 'complete' ? t.home.challengeText.complete(cName) : t.home.challengeText.accuracy(cName, challenge.target!);
+  const cText = challenge.kind === 'program' || challenge.kind === 'reactive' || challenge.kind === 'solo' ? t.home.challengeText[challenge.kind] : challenge.kind === 'complete' ? t.home.challengeText.complete(cName) : t.home.challengeText.accuracy(cName, challenge.target!);
 
   return (
     <main className="screen screen-wide">
@@ -71,7 +71,7 @@ export function Home() {
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
         <Section title={t.home.challenge}>
-          <button type="button" onClick={() => go(challenge.exerciseId ? `/exercise/${challenge.exerciseId}` : challenge.kind === 'reactive' ? '/reactive' : '/training')} className="flex w-full items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4 text-left">
+          <button type="button" onClick={() => go(challenge.exerciseId ? `/exercise/${challenge.exerciseId}` : challenge.kind === 'reactive' || challenge.kind === 'solo' ? `/${challenge.kind}` : '/training')} className="flex w-full items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4 text-left">
             {challenge.completedAt ? <CircleCheck size={28} className="shrink-0 text-mint-ink" /> : <Target size={28} className="shrink-0 text-violet-ink" />}
             <span className="flex-1 leading-snug"><span className="block font-semibold">{cText}</span><span className="text-[14px] text-muted">{challenge.completedAt ? t.home.challengeDone : `+${challenge.xp} XP`}</span></span>
             <ChevronRight size={20} className="shrink-0 text-muted" />

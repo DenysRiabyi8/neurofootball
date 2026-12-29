@@ -3,6 +3,8 @@ import { DEFAULT_PREFS } from '@/config/defaults';
 import { validLog as validIvLog, validPlan as validIvPlan } from '@/intervals/core';
 import { startLevels } from '@/reactive/core/defaults';
 import { validReactiveCycle, validReactiveProfile, validReactiveProgram, validReactiveSession, validReactiveTest } from '@/reactive/core/validate';
+import { startLevels as soloLevels } from '@/solo/core/defaults';
+import { validSoloCycle, validSoloProfile, validSoloProgram, validSoloSession, validSoloTest } from '@/solo/core/validate';
 import { validStrLog, validStrPlan, validStrProfile, validStrTest } from '@/strength/core/validate';
 import { EXERCISE_IDS, type ExerciseResult, type TrainingProgram } from '@/types';
 import { DB_VERSION, type NeuroDB } from './db';
@@ -13,12 +15,13 @@ export interface Backup {
   exportedAt: string;
   data: Record<TableName, unknown[]>;
 }
-const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges', 'aeroProfile', 'aeroTests', 'aeroPlans', 'aeroLogs', 'strProfile', 'strTests', 'strPlans', 'strLogs', 'ivPlans', 'ivLogs', 'rfiProfile', 'rfiSessions', 'rfiPrograms', 'rfiTests', 'rfiCycles'] as const;
+const TABLES = ['profile', 'prefs', 'results', 'sessions', 'programs', 'achievements', 'challenges', 'aeroProfile', 'aeroTests', 'aeroPlans', 'aeroLogs', 'strProfile', 'strTests', 'strPlans', 'strLogs', 'ivPlans', 'ivLogs', 'rfiProfile', 'rfiSessions', 'rfiPrograms', 'rfiTests', 'rfiCycles', 'sfsProfile', 'sfsSessions', 'sfsPrograms', 'sfsTests', 'sfsCycles'] as const;
 type TableName = (typeof TABLES)[number];
 const KEY: Record<TableName, string> = {
   profile: 'id', prefs: 'id', results: 'id', sessions: 'id', programs: 'id', achievements: 'id', challenges: 'date',
   aeroProfile: 'id', aeroTests: 'id', aeroPlans: 'id', aeroLogs: 'id', strProfile: 'id', strTests: 'id', strPlans: 'id', strLogs: 'id', ivPlans: 'id', ivLogs: 'id',
   rfiProfile: 'id', rfiSessions: 'id', rfiPrograms: 'id', rfiTests: 'id', rfiCycles: 'id',
+  sfsProfile: 'id', sfsSessions: 'id', sfsPrograms: 'id', sfsTests: 'id', sfsCycles: 'id',
 };
 
 /** Step n turns a version n file into version n + 1. */
@@ -27,6 +30,7 @@ const MIGRATIONS: Record<number, (data: Backup['data']) => Backup['data']> = {
   2: (data) => ({ ...data, strProfile: [], strTests: [], strPlans: [], strLogs: [] }),
   3: (data) => ({ ...data, ivPlans: [], ivLogs: [] }),
   4: (data) => ({ ...data, rfiProfile: [], rfiSessions: [], rfiPrograms: [], rfiTests: [], rfiCycles: [] }),
+  5: (data) => ({ ...data, sfsProfile: [], sfsSessions: [], sfsPrograms: [], sfsTests: [], sfsCycles: [] }),
 };
 
 export async function exportBackup(db: NeuroDB): Promise<Backup> {
@@ -83,7 +87,8 @@ export function parseBackup(text: string): Backup {
     !data.aeroProfile.every(validProfile) || !data.aeroTests.every(validTest) || !data.aeroPlans.every(validPlan) || !data.aeroLogs.every(validLog) ||
     !data.strProfile.every(validStrProfile) || !data.strTests.every(validStrTest) || !data.strPlans.every(validStrPlan) || !data.strLogs.every(validStrLog) ||
     !data.ivPlans.every(validIvPlan) || !data.ivLogs.every(validIvLog) ||
-    !data.rfiProfile.every(validReactiveProfile) || !data.rfiSessions.every(validReactiveSession) || !data.rfiPrograms.every(validReactiveProgram) || !data.rfiTests.every(validReactiveTest) || !data.rfiCycles.every(validReactiveCycle)) {
+    !data.rfiProfile.every(validReactiveProfile) || !data.rfiSessions.every(validReactiveSession) || !data.rfiPrograms.every(validReactiveProgram) || !data.rfiTests.every(validReactiveTest) || !data.rfiCycles.every(validReactiveCycle) ||
+    !data.sfsProfile.every(validSoloProfile) || !data.sfsSessions.every(validSoloSession) || !data.sfsPrograms.every(validSoloProgram) || !data.sfsTests.every(validSoloTest) || !data.sfsCycles.every(validSoloCycle)) {
     throw new BackupError('damaged');
   }
   return { ...(raw as unknown as Backup), data };
@@ -100,12 +105,13 @@ export async function importBackup(db: NeuroDB, backup: Backup) {
   return backup.data.results.length;
 }
 
-/** Clears training history, running, strength and reactive tests and plans included. Profile, settings, own programs and intervals stay. */
+/** Clears training history, running, strength, reactive and simulator tests and plans included. Profile, settings, own programs and intervals stay. */
 export const resetStatistics = (db: NeuroDB) =>
-  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs, db.rfiProfile, db.rfiSessions, db.rfiTests, db.rfiCycles], async () => {
-    await Promise.all([db.results, db.sessions, db.achievements, db.challenges, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs, db.rfiSessions, db.rfiTests, db.rfiCycles].map((t) => t.clear()));
+  db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs, db.rfiProfile, db.rfiSessions, db.rfiTests, db.rfiCycles, db.sfsProfile, db.sfsSessions, db.sfsTests, db.sfsCycles], async () => {
+    await Promise.all([db.results, db.sessions, db.achievements, db.challenges, db.aeroTests, db.aeroPlans, db.aeroLogs, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.ivLogs, db.rfiSessions, db.rfiTests, db.rfiCycles, db.sfsSessions, db.sfsTests, db.sfsCycles].map((t) => t.clear()));
     // Working weights come from the deleted sessions
     await db.strProfile.toCollection().modify({ lifts: {}, volume: 1, cleanSessions: 0, easyNext: false });
     await db.rfiProfile.toCollection().modify({ levels: startLevels() });
+    await db.sfsProfile.toCollection().modify({ levels: soloLevels() });
     await db.prefs.update('me', { trackingSpeed: 1 });
   });

@@ -1,4 +1,5 @@
 import type { NeuroDB } from '@/database/db';
+import { refreshSolo, soloTables } from '@/solo/calendar';
 import { emptyCalendar } from '@/strength/calendar';
 import { dayKey } from '@/utils/date';
 import { buildCycle } from './core/cycle';
@@ -23,10 +24,15 @@ export async function cycleContext(db: NeuroDB) {
   ]);
   return { profile: profile ?? defaultReactiveProfile(), cycle: cycles.find((c) => c.active), sessions, tests, calendar: calendar ?? emptyCalendar(), aeroPlans, strPlans };
 }
-export const cycleTables = (db: NeuroDB) => [db.rfiProfile, db.rfiCycles, db.rfiSessions, db.rfiTests, db.aeroProfile, db.aeroPlans, db.strPlans];
+export const cycleTables = (db: NeuroDB) => [db.rfiProfile, db.rfiCycles, db.rfiSessions, db.rfiTests, db.aeroProfile, db.aeroPlans, db.strPlans, ...soloTables(db)];
 
-/** Called after a change of matches, team days, running or strength plans. The past and finished days stay. */
+/** Called after a change of matches, team days, running or strength plans. The simulator plans around this cycle, so it comes next. */
 export async function refreshCycle(db: NeuroDB, now: number) {
+  await refreshOwn(db, now);
+  await refreshSolo(db, now);
+}
+/** The past and finished days stay. */
+async function refreshOwn(db: NeuroDB, now: number) {
   const c = await cycleContext(db);
   if (!c.cycle) return;
   const today = dayKey(now);

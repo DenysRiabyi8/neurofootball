@@ -181,3 +181,4 @@ dialog.sheet::backdrop { background: rgba(15, 16, 25, 0.5); }
 
 @keyframes time-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes gate-bar { from { transform: scaleX(0); } }
+@keyframes shut { from { visibility: hidden; } }

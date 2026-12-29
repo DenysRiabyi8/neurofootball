@@ -36,6 +36,7 @@ const { LazySection: Aerobic, preload: loadAerobic } = lazySection(() => import(
 const { LazySection: Strength, preload: loadStrength } = lazySection(() => import('@/strength/pages'));
 const { LazySection: Intervals, preload: loadIntervals } = lazySection(() => import('@/intervals/pages'));
 const { LazySection: Reactive, preload: loadReactive } = lazySection(() => import('@/reactive/pages'));
+const { LazySection: Solo, preload: loadSolo } = lazySection(() => import('@/solo/pages'));
 
 const TABS = [
   { path: '/', key: 'home', icon: House },
@@ -57,14 +58,14 @@ export function App() {
 function Shell() {
   const t = useT();
   const [path] = useLocation();
-  const running = path.startsWith('/run/') || path.startsWith('/program-run/') || path.startsWith('/aerobic-run/') || path.startsWith('/strength-run') || path.startsWith('/intervals-run/') || path.startsWith('/reactive-run/');
+  const running = path.startsWith('/run/') || path.startsWith('/program-run/') || path.startsWith('/aerobic-run/') || path.startsWith('/strength-run') || path.startsWith('/intervals-run/') || path.startsWith('/reactive-run/') || path.startsWith('/solo-run/');
   const tab = TABS.find((x) => x.path === path)?.key;
 
   // Ready before the first tap, without slowing the start
   useEffect(() => {
     const id = setTimeout(() => {
       sound.pack.preload();
-      void Promise.all([loadAerobic(), loadStrength(), loadIntervals(), loadReactive(), speech.pack.load()]).catch(() => {});
+      void Promise.all([loadAerobic(), loadStrength(), loadIntervals(), loadReactive(), loadSolo(), speech.pack.load()]).catch(() => {});
     }, 1500);
     return () => clearTimeout(id);
   }, []);
@@ -95,6 +96,7 @@ function Shell() {
         <Route path={/^\/strength(-run)?(\/|$)/}><Strength /></Route>
         <Route path={/^\/intervals(-run)?(\/|$)/}><Intervals /></Route>
         <Route path={/^\/reactive(-run)?(\/|$)/}><Reactive /></Route>
+        <Route path={/^\/solo(-run)?(\/|$)/}><Solo /></Route>
         <Route><NotFound /></Route>
       </Switch>
       {!running && <Nav path={path} mobile={!!tab} />}
@@ -105,7 +107,7 @@ function Shell() {
 
 function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   const t = useT();
-  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive)/.test(path);
+  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive|solo)/.test(path);
   const inProfile = /^\/(profile|actions|install)/.test(path);
   const current = path === '/' ? 'home' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
   return (

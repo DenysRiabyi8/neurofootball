@@ -1,7 +1,6 @@
-import { Check, ChevronLeft, ChevronRight, Goal } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { daysBetween, mondayOf, parseDay, shiftDay, weekdayOf } from '@/aerobic/core/days';
+import { daysBetween, mondayOf, shiftDay } from '@/aerobic/core/days';
 import { isMatch } from '@/aerobic/core/plan';
 import type { Weekday } from '@/aerobic/core/types';
 import { toggleMatch } from '@/aerobic/service';
@@ -9,13 +8,12 @@ import { BottomBar, Note } from '@/aerobic/ui/parts';
 import { useA, useFormat } from '@/aerobic/ui/useAero';
 import { Days } from '@/strength/ui/parts';
 import { db } from '@/database/db';
-import { Button, Confirm, cx, IconButton, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
-import type { CycleKind, CycleWeeks, SessionMinutes } from '../core/types';
+import { Button, Confirm, PageHead, Section, Segmented, Toggle } from '@/design-system/ui';
+import type { CycleWeeks, SessionMinutes } from '../core/types';
 import { createCycle, stopCycle } from '../service';
 import { MINUTES } from '../ui/launch';
+import { MonthCalendar, WEEK } from '../ui/MonthCalendar';
 import { useR, useReactive } from '../ui/useReactive';
-
-const WEEK: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 export function NewCyclePage() {
   const r = useR();
@@ -54,63 +52,22 @@ export function NewCyclePage() {
   );
 }
 
-const OwnMark = ({ kind, done }: { kind: CycleKind; done?: boolean }) => (done
-  ? <span className="grid size-4 place-items-center rounded-full bg-mint-ink text-bg" aria-hidden><Check size={11} strokeWidth={3.5} /></span>
-  : <span aria-hidden className={cx('size-3 bg-violet', kind === 'test' ? 'rotate-45 rounded-[2px]' : 'rounded-[3px]')} />);
-const OtherMark = () => <span aria-hidden className="size-2.5 rounded-full border-2 border-muted" />;
-const TeamMark = () => <span aria-hidden className="h-1 w-3 rounded-full bg-muted" />;
-
 export function PlanPage() {
   const r = useR();
   const x = r.plan;
-  const a = useA();
   const f = useFormat();
   const { cycle, calendar, runs, lifts, done, today } = useReactive();
   const [, go] = useLocation();
   const [day, setDay] = useState(today);
-  const [month, setMonth] = useState(`${today.slice(0, 7)}-01`);
   const [stopping, setStopping] = useState(false);
   const end = cycle && shiftDay(cycle.start, cycle.weeks * 7 - 1);
   const week = cycle ? Math.floor(daysBetween(cycle.start, day) / 7) : -1;
   const notes = cycle && week >= 0 && week < cycle.weeks ? cycle.weekNotes[week]! : null;
-  const first = mondayOf(month);
-  const last = parseDay(month);
-  last.setMonth(last.getMonth() + 1, 0);
-  const cells = Array.from({ length: Math.ceil((daysBetween(first, month) + last.getDate()) / 7) * 7 }, (_, i) => shiftDay(first, i));
-  const turn = (n: 1 | -1) => {
-    const d = parseDay(month);
-    d.setMonth(d.getMonth() + n);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`);
-  };
   return (
     <main className="screen screen-plain">
       <PageHead title={x.title} onBack={() => go('/reactive')} />
       {cycle && end ? <p className="mt-1 text-muted">{today < cycle.start ? x.notStarted : today > end ? x.finished : x.week(Math.floor(daysBetween(cycle.start, today) / 7) + 1, cycle.weeks)}. {f.short(cycle.start)} – {f.short(end)}</p> : <p className="mt-1 leading-relaxed text-muted">{x.none}. {x.noneText}</p>}
-      <div className="mt-5 flex items-center justify-between">
-        <h2 className="text-[21px]" aria-live="polite">{f.month(month)}</h2>
-        <div className="flex"><IconButton label={x.prev} onClick={() => turn(-1)}><ChevronLeft size={24} /></IconButton><IconButton label={x.next} onClick={() => turn(1)}><ChevronRight size={24} /></IconButton></div>
-      </div>
-      <div className="mt-2 grid grid-cols-7 text-center text-[13px] text-muted" aria-hidden>{WEEK.map((d) => <span key={d} className="py-1">{a.setup.weekdays[d]}</span>)}</div>
-      <div className="grid grid-cols-7 gap-y-1" role="group" aria-label={x.calendar}>
-        {cells.map((d) => {
-          const own = cycle?.sessions.find((y) => y.day === d);
-          const other = runs.some((y) => y.day === d) || lifts.some((y) => y.day === d);
-          const match = isMatch(calendar, d);
-          const isDone = !!own && done.has(own.id);
-          const team = calendar.teamDays.includes(weekdayOf(d));
-          const label = [f.day(d), own && (own.kind === 'test' ? x.legend.test : x.legend.own), isDone && x.legend.done, other && x.legend.other, match && x.legend.match, team && x.legend.team].filter(Boolean).join(', ');
-          return (
-            <button key={d} type="button" aria-label={label} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined} onClick={() => setDay(d)}
-              className={cx('flex min-h-14 flex-col items-center gap-1 rounded-xl pt-2 text-[15px] tabular-nums transition-colors', d === day && 'bg-surface', d.slice(0, 7) !== month.slice(0, 7) && 'text-muted', d === today && 'font-bold text-violet-ink')}>
-              {Number(d.slice(8))}
-              <span className="flex h-4 items-center gap-1" aria-hidden>{own && <OwnMark kind={own.kind} done={isDone} />}{other && <OtherMark />}{match && <Goal size={15} className="text-amber-ink" />}{team && !match && <TeamMark />}</span>
-            </button>
-          );
-        })}
-      </div>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-muted">
-        {([['own', <OwnMark key="o" kind="build" />], ['test', <OwnMark key="t" kind="test" />], ['done', <OwnMark key="d" kind="build" done />], ['other', <OtherMark key="r" />], ['match', <Goal key="m" size={15} className="text-amber-ink" aria-hidden />], ['team', <TeamMark key="c" />]] as const).map(([k, mark]) => <li key={k} className="flex items-center gap-1.5">{mark}{x.legend[k]}</li>)}
-      </ul>
+      <MonthCalendar sessions={cycle?.sessions ?? []} done={done} calendar={calendar} today={today} day={day} onDay={setDay} busy={(d) => [...runs, ...lifts].some((y) => y.day === d)} names={{ own: x.legend.own, other: x.legend.other }} />
       <DayPanel key={day} day={day} />
       {notes && notes.length > 0 && <Section title={x.week(week + 1, cycle!.weeks)}><ul className="list-disc space-y-1.5 pl-5 leading-relaxed marker:text-violet-ink">{notes.map((n) => <li key={n}>{x.weekNotes[n]}</li>)}</ul></Section>}
       <div className="mt-9 flex flex-col gap-3">

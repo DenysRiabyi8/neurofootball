@@ -1,6 +1,7 @@
 import { sessionLoad } from '@/aerobic/core/formulas';
 import type { NeuroDB } from '@/database/db';
 import { cycleTables, refreshCycle } from '@/reactive/calendar';
+import { soloTables } from '@/solo/calendar';
 import { dayKey, uid } from '@/utils/date';
 import { emptyCalendar } from './calendar';
 import { afterBreak, breakCut, decideLift, decideSession, NEW_LIFT } from './core/adapt';
@@ -15,7 +16,7 @@ export const defaultStrengthProfile = (): StrengthProfile => ({
   lifts: {}, choice: {}, volume: 1, cleanSessions: 0, easyNext: false, updatedAt: 0,
 });
 
-export const strengthTables = (db: NeuroDB) => [db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.rfiProfile, db.rfiCycles, db.rfiSessions, db.rfiTests];
+export const strengthTables = (db: NeuroDB) => [db.strProfile, db.strTests, db.strPlans, db.strLogs, db.strDraft, db.rfiProfile, db.rfiCycles, db.rfiSessions, db.rfiTests, ...soloTables(db)];
 const tables = (db: NeuroDB) => [...new Set([...strengthTables(db), ...cycleTables(db)])];
 
 async function context(db: NeuroDB) {

@@ -12,7 +12,8 @@ const OTHER = '#c77700';
 const Tip = ({ title, children }: { title: string; children: ReactNode }) => <div className="rounded-xl bg-ink px-3 py-2 text-[14px] text-bg tabular-nums"><p className="opacity-75">{title}</p>{children}</div>;
 const Key = ({ color }: { color: string }) => <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-[3px]" style={{ background: color }} />;
 
-export function TrendChart({ points, name, unit }: { points: TrendPoint[]; name: string; unit: string }) {
+/** With a scale, such as marks from 1 to 5, the axis shows the whole of it. */
+export function TrendChart({ points, name, unit, scale }: { points: TrendPoint[]; name: string; unit: string; scale?: number[] }) {
   const f = useFormat();
   return (
     <div className="h-48" role="img" aria-label={`${name}: ${points.map((x) => `${f.short(x.day)} ${f.num(x.value)} ${unit}`).join(', ')}`}>
@@ -20,7 +21,7 @@ export function TrendChart({ points, name, unit }: { points: TrendPoint[]; name:
         <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 4 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke="var(--line)" />
           <XAxis dataKey="at" type="number" scale="time" domain={['dataMin', 'dataMax']} ticks={[points[0]!.at, points.at(-1)!.at]} tickFormatter={(at: number) => f.short(points.find((x) => x.at === at)?.day ?? points[0]!.day)} padding={{ left: 24, right: 24 }} {...axis} dy={6} />
-          <YAxis width={42} domain={([lo, hi]: readonly [number, number]) => [Math.floor(lo * 0.95), Math.ceil(hi * 1.05)]} tickCount={4} {...axis} />
+          <YAxis width={42} domain={scale ? [scale[0]!, scale.at(-1)!] : ([lo, hi]: readonly [number, number]) => [Math.floor(lo * 0.95), Math.ceil(hi * 1.05)]} {...(scale ? { ticks: scale } : { tickCount: 4 })} {...axis} />
           <Tooltip isAnimationActive={false} cursor={{ stroke: 'var(--muted)', strokeWidth: 1 }} content={({ active, payload }) => {
             const x = payload?.[0]?.payload as TrendPoint | undefined;
             return active && x ? <Tip title={f.short(x.day)}><b>{f.num(x.value)} {unit}</b></Tip> : null;

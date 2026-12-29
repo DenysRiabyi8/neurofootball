@@ -1,9 +1,8 @@
-import { Check, ChevronsRight, Pause, Play, RotateCcw, ScrollText, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, Pause, Play, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Note } from '@/aerobic/ui/parts';
 import { Button, cx, IconButton, Sheet } from '@/design-system/ui';
 import { useT } from '@/hooks/useData';
-import { useWakeLock } from '@/hooks/useWakeLock';
 import { sound } from '@/services/sound';
 import type { Legend } from '../core/blocks';
 import { isTimed } from '../core/machine';
@@ -14,6 +13,7 @@ import { Pad } from './Pad';
 import { FocusLine, Scene, useSceneText, Words } from './Scene';
 import { SelfForm } from './SelfForm';
 import { AnswerSign, BadgeSign, ShapeSvg } from './signs';
+import { PauseFoot, PauseView, Progress, Steps, useStageRun, VisibleFoot } from './stageKit';
 import { useR } from './useReactive';
 import { VisibleTest } from './VisibleTest';
 
@@ -55,62 +55,19 @@ function StageInner({ title, blocks, legends, mode, kind, checkView, fullSelf, o
   const [run] = useState(() => new ReactiveSession({ blocks, mode, kind, checkView: checkView ?? false, seed: Math.floor(Math.random() * 2 ** 31), onCue: (c) => sound.play(c) }));
   useSyncExternalStore(run.subscribe, run.snapshot);
   const { view, phase } = run;
-  const [interrupted, setInterrupted] = useState(false);
   const [help, setHelp] = useState(false);
-  const [resumeIn, setResumeIn] = useState(0);
-
   const root = useRef<HTMLDivElement>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
+  const { pause, resume, resumeIn, interrupted, finish } = useStageRun(run, root, () => onDone(run));
   useEffect(() => {
-    // Deferred by a tick: in development React mounts twice, and only the last mount may start
-    const id = setTimeout(() => run.phase === 'idle' && void run.play().then(() => done.current(run)), 0);
-    let alive = true;
-    return () => {
-      alive = false;
-      clearTimeout(id);
-      setTimeout(() => !alive && !root.current?.isConnected && run.stop(), 0);
-    };
-  }, [run]);
-
-  const pause = useCallback(() => {
-    run.pause();
-    setResumeIn(0);
-  }, [run]);
-  useEffect(() => {
-    const hide = () => {
-      if (document.visibilityState !== 'hidden') return;
-      if (isTimed(run.phase)) setInterrupted(true);
-      pause();
-    };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTimed(run.phase)) pause();
       const a = KEYS[e.key];
       if (!a || run.view.kind !== 'scene' || !run.view.options.includes(a) || (a === 'go' && e.target instanceof HTMLButtonElement)) return;
       e.preventDefault();
       run.answer(a, e.timeStamp);
     };
-    document.addEventListener('visibilitychange', hide);
-    addEventListener('pagehide', hide);
     addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('visibilitychange', hide);
-      removeEventListener('pagehide', hide);
-      removeEventListener('keydown', key);
-    };
-  }, [run, pause]);
-  useEffect(() => {
-    if (!resumeIn) return;
-    const id = setTimeout(() => {
-      if (resumeIn === 1) {
-        run.resume();
-        setInterrupted(false);
-      } else sound.play('count');
-      setResumeIn(resumeIn - 1);
-    }, 800);
-    return () => clearTimeout(id);
-  }, [resumeIn, run]);
-  useWakeLock(phase !== 'completed');
+    return () => removeEventListener('keydown', key);
+  }, [run]);
 
   const page = PAGES.includes(view.kind);
   const active = isTimed(phase) || phase === 'paused';
@@ -171,30 +128,16 @@ function StageInner({ title, blocks, legends, mode, kind, checkView, fullSelf, o
       <div className="stage-foot">
         {view.kind === 'visible' ? <VisibleFoot onYes={() => { sound.unlock(); onVisible?.(); run.next(); }} onExit={onExit} /> : pad ? (
           <div className={cx('py-3', view.kind !== 'scene' && !run.pad.early && 'invisible')}><Pad options={run.pad.options} onAnswer={answer} given={view.kind === 'scene' ? view.given : null} reveal={reveal} /></div>
-        ) : !screen && active ? (
-          <div className="grid h-24 place-items-center wide-low:hidden">{isTimed(phase) && <button type="button" aria-label={t.stage.pause} onClick={pause} className="grid size-17 place-items-center rounded-full bg-white/15"><Pause size={28} /></button>}</div>
-        ) : null}
+        ) : !screen && active ? <PauseFoot show={isTimed(phase)} onPause={pause} /> : null}
         {kind === 'demo' && active && <p className="mx-3 mb-3 rounded-[20px] px-4 py-3 text-center text-[16px] leading-snug font-medium wide-low:hidden" role="status" style={{ background: '#6340F2' }}>{screen ? r.run.demo : r.run.demoBall}</p>}
       </div>
 
       {phase === 'paused' && (
-        <div className="stage-scroll absolute inset-0 z-10 bg-bg text-ink" role="dialog" aria-modal="true" aria-label={t.stage.paused}>
-          <div className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-3 px-6 py-8">
-            {resumeIn ? <p className="text-center text-[140px] leading-none font-extrabold tabular-nums" aria-live="assertive">{resumeIn}</p> : (
-              <>
-                <h1 className="text-[36px]">{t.stage.paused}</h1>
-                <p className="mb-3 text-muted">{interrupted ? t.stage.interrupted : r.run.pauseNote}</p>
-                <Button autoFocus onClick={() => { sound.unlock(); setResumeIn(3); }}><Play size={20} />{t.stage.resume}</Button>
-                {kind === 'training' && !fullSelf && <Button variant="soft" onClick={() => run.skipRound()}><ChevronsRight size={20} />{r.run.skip}</Button>}
-                {kind === 'training' && !fullSelf && run.rounds.some((x) => x.length) && <Button variant="soft" onClick={() => { run.stop(); done.current(run); }}><Check size={20} />{r.run.finish}</Button>}
-                <Button variant="soft" onClick={onRestart}><RotateCcw size={20} />{t.stage.restart}</Button>
-                <Button variant="soft" onClick={() => setHelp(true)}><ScrollText size={20} />{t.stage.instructions}</Button>
-                <Button variant="outline" onClick={() => onExit()}><X size={20} />{t.stage.exit}</Button>
-                <p className="text-center text-[14px] text-muted">{kind === 'test' || fullSelf ? r.run.exitTest : t.stage.exitNote}</p>
-              </>
-            )}
-          </div>
-        </div>
+        <PauseView
+          resumeIn={resumeIn} interrupted={interrupted} test={kind === 'test' || !!fullSelf} onResume={resume} onRestart={onRestart} onHelp={() => setHelp(true)} onExit={() => onExit()}
+          onSkip={kind === 'training' && !fullSelf ? () => run.skipRound() : undefined}
+          onFinish={kind === 'training' && !fullSelf && run.rounds.some((x) => x.length) ? () => { run.stop(); finish(); } : undefined}
+        />
       )}
       <Sheet open={help} onClose={() => setHelp(false)} title={now.name}>
         <Steps steps={now.steps} />
@@ -203,10 +146,6 @@ function StageInner({ title, blocks, legends, mode, kind, checkView, fullSelf, o
     </div>
   );
 }
-
-const Steps = ({ steps }: { steps: string[] }) => (
-  <ol className="list-decimal space-y-2 pl-6 text-[17px] leading-snug marker:font-bold marker:text-violet-ink">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-);
 
 function Intro({ title, blocks, legends, mode, test, onStart }: { title: string; blocks: SessionBlock[]; legends: Legend[]; mode: ReactiveMode; test: boolean; onStart: () => void }) {
   const r = useR();
@@ -226,19 +165,6 @@ function Intro({ title, blocks, legends, mode, test, onStart }: { title: string;
       )}
       {mode === 'ball' && <div className="mt-6"><Note><b className="text-ink">{r.safety.title}.</b> {r.safety.items.join(' ')} {r.safety.quality}</Note></div>}
       <Button className="mt-7 w-full" onClick={onStart}><Play size={20} />{r.run.begin}</Button>
-    </div>
-  );
-}
-
-function VisibleFoot({ onYes, onExit }: { onYes: () => void; onExit: () => void }) {
-  const r = useR();
-  const t = useT();
-  const [bad, setBad] = useState(false);
-  return (
-    <div className="grid gap-2.5 px-5 pt-3 pb-4">
-      {bad && <p className="leading-snug text-[#FFD466]" role="status">{r.run.noText}</p>}
-      <Button onClick={onYes}>{r.run.yes}</Button>
-      <div className="grid grid-cols-2 gap-2.5"><button type="button" className="min-h-13 rounded-control bg-white/15 font-semibold" onClick={() => setBad(true)}>{r.run.no}</button><button type="button" className="min-h-13 rounded-control bg-white/15 font-semibold" onClick={onExit}>{t.stage.exit}</button></div>
     </div>
   );
 }
@@ -301,17 +227,6 @@ function Verdict({ verdict, valid, teach }: { verdict: 'right' | 'wrong' | 'miss
       {teach && !ok && valid.length > 0 && <span className="flex items-center gap-2 text-[16px] font-medium text-white/85">{run.correct}: <AnswerSign answer={valid[0]!} size={20} /></span>}
     </p>
   );
-}
-
-function Progress({ run }: { run: ReactiveSession }) {
-  const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (bar.current) bar.current.style.transform = `scaleX(${run.share()})`;
-    }, 200);
-    return () => clearInterval(id);
-  }, [run]);
-  return <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/20" aria-hidden><div ref={bar} className="h-full origin-left rounded-full bg-white transition-transform duration-200" style={{ transform: 'scaleX(0)' }} /></div>;
 }
 
 /** The way to the decision line. It fills once, and a pause holds it. */

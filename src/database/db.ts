@@ -2,11 +2,12 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { AerobicLog, AerobicPlan, AerobicProfile, AerobicTest } from '@/aerobic/core/types';
 import type { IntervalLog, IntervalPlan } from '@/intervals/core';
 import type { ReactiveAssessmentResult, ReactiveCycle, ReactiveProfile, ReactiveTrainingProgram, ReactiveTrainingSession } from '@/reactive/core/types';
+import type { SimulationSession, SoloCycle, SoloFootballAssessmentResult, SoloFootballProgram, SoloProfile } from '@/solo/core/types';
 import type { StrengthDraft, StrengthLog, StrengthPlan, StrengthProfile, StrengthTest } from '@/strength/core/types';
 import type { Achievement, DailyChallenge, ExerciseResult, TrainingProgram, TrainingSession, UserPreferences, UserProfile } from '@/types';
 
 /** Increase together with a new `this.version(n).stores().upgrade()` block below. */
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 export class NeuroDB extends Dexie {
   profile!: EntityTable<UserProfile, 'id'>;
@@ -32,6 +33,11 @@ export class NeuroDB extends Dexie {
   rfiPrograms!: EntityTable<ReactiveTrainingProgram, 'id'>;
   rfiTests!: EntityTable<ReactiveAssessmentResult, 'id'>;
   rfiCycles!: EntityTable<ReactiveCycle, 'id'>;
+  sfsProfile!: EntityTable<SoloProfile, 'id'>;
+  sfsSessions!: EntityTable<SimulationSession, 'id'>;
+  sfsPrograms!: EntityTable<SoloFootballProgram, 'id'>;
+  sfsTests!: EntityTable<SoloFootballAssessmentResult, 'id'>;
+  sfsCycles!: EntityTable<SoloCycle, 'id'>;
 
   constructor(name = 'neurofootball') {
     super(name);
@@ -53,6 +59,8 @@ export class NeuroDB extends Dexie {
     this.version(4).stores({ ivPlans: 'id, createdAt', ivLogs: 'id, at' });
     // Reactive Football Intelligence
     this.version(5).stores({ rfiProfile: 'id', rfiSessions: 'id, at', rfiPrograms: 'id, createdAt', rfiTests: 'id, at', rfiCycles: 'id, createdAt' });
+    // Solo Football Simulator
+    this.version(6).stores({ sfsProfile: 'id', sfsSessions: 'id, at', sfsPrograms: 'id, createdAt', sfsTests: 'id, at', sfsCycles: 'id, createdAt' });
   }
 }
 

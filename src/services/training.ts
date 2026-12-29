@@ -40,11 +40,12 @@ export const unsavedOutcome = (result: ExerciseResult): Outcome => ({
 
 /** Saves a result with everything that follows from it, in one transaction. */
 export async function saveResult(db: NeuroDB, result: ExerciseResult, o: { programId?: string } = {}): Promise<Outcome> {
-  return db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.rfiSessions], async () => {
+  return db.transaction('rw', [db.results, db.sessions, db.achievements, db.challenges, db.prefs, db.rfiSessions, db.sfsSessions], async () => {
     const history = await db.results.toArray();
     const challenges = await db.challenges.toArray();
     const reactive = await db.rfiSessions.toArray();
-    const before = playerLevel(totalXp([...history, ...reactive], challenges)).level;
+    const solo = await db.sfsSessions.toArray();
+    const before = playerLevel(totalXp([...history, ...reactive, ...solo], challenges)).level;
 
     await db.results.add(result);
     const session = await db.sessions.get(result.sessionId);
@@ -60,10 +61,10 @@ export async function saveResult(db: NeuroDB, result: ExerciseResult, o: { progr
     const challengeXp = await completeChallenge(db, result, false);
     const all = [...history, result];
     const known = new Set(await db.achievements.toCollection().primaryKeys());
-    const achievements = achievementProgress(all, reactive).filter((a) => a.have >= a.need && !known.has(a.id)).map((a) => a.id);
+    const achievements = achievementProgress(all, reactive, solo).filter((a) => a.have >= a.need && !known.has(a.id)).map((a) => a.id);
     await db.achievements.bulkPut(achievements.map((id) => ({ id, unlockedAt: result.finishedAt })));
 
-    const after = playerLevel(totalXp([...all, ...reactive], challenges) + challengeXp).level;
+    const after = playerLevel(totalXp([...all, ...reactive, ...solo], challenges) + challengeXp).level;
     const same = history.filter((r) => r.exerciseId === result.exerciseId && r.level === result.level && r.settings.mode === result.settings.mode && r.accuracy !== null);
     return {
       result, saved: true,
