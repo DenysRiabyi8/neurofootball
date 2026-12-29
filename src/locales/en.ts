@@ -155,6 +155,7 @@ export const en: Dict = {
     strength: 'Strength and power', strengthNote: 'Gym, dumbbells or body weight: tests and an adaptive program',
     solo: 'Solo simulator', soloNote: 'Game situations with the ball: pressure, space, tempo, transitions',
     reactive: 'Reactive football', reactiveNote: 'Seven decision exercises, with the ball and on screen',
+    progression: 'Load progression', progressionNote: 'Enter a result and get a strength and cardio plan for the cycle',
     intervals: 'My intervals', intervalsNote: 'Create any interval and start the timer',
     allPrograms: 'All programs', programCount: (n) => `All ${n}`, startProgram: 'Start program', restBetween: 'Rest between exercises', duplicate: 'Use as a base',
   },

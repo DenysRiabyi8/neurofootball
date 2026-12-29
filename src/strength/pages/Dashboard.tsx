@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartNoAxesColumn, Dumbbell, FlaskConical, Library, Settings2 } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumn, Dumbbell, FlaskConical, Library, Settings2, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { daysBetween } from '@/aerobic/core/days';
@@ -6,6 +6,7 @@ import { Note, RowLink } from '@/aerobic/ui/parts';
 import { useFormat } from '@/aerobic/ui/useAero';
 import { db } from '@/database/db';
 import { Button, Confirm, IconButton, PageHead, Section } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { EXERCISE_IDS } from '../core/exercises';
 import { relative } from '../core/formulas';
 import { sessionMinutes } from '../core/program';
@@ -17,6 +18,7 @@ import { nextStrength, useBuilder, useS, useStrength } from '../ui/useStrength';
 export function Dashboard() {
   const s = useS();
   const d = s.dashboard;
+  const t = useT().training;
   const f = useFormat();
   const data = useStrength();
   const { profile, ready, calendar, plan, tests, draft, today } = data;
@@ -64,6 +66,7 @@ export function Dashboard() {
         {ready && !calendar.hold && <RowLink href="/strength/session/free" icon={<Dumbbell size={24} />} title={d.free} />}
         <RowLink href="/strength/tests" icon={<FlaskConical size={24} />} title={d.tests} note={tests[0] ? `${s.tests[tests[0].testId].name}, ${f.short(tests[0].day)}` : undefined} />
         <RowLink href="/strength/exercises" icon={<Library size={24} />} title={d.library} />
+        <RowLink href="/progression" icon={<TrendingUp size={24} />} title={t.progression} />
         <RowLink href="/strength/progress" icon={<ChartNoAxesColumn size={24} />} title={d.progress} />
         <RowLink href="/strength/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>

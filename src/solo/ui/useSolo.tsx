@@ -37,11 +37,12 @@ export interface SoloData {
 const Context = createContext<SoloData | null>(null);
 
 const load = async () => {
-  const [profile, solo, tests, programs, cycles, calendar, aeroPlans, strPlans, aeroLogs, strLogs, reactive, sessions, reactiveCycles, me] = await Promise.all([
+  const [profile, solo, tests, programs, cycles, calendar, aeroPlans, strPlans, aeroLogs, strLogs, reactive, sessions, reactiveCycles, me, loadLogs] = await Promise.all([
     db.sfsProfile.get('me'), db.sfsSessions.orderBy('at').toArray(), db.sfsTests.orderBy('at').reverse().toArray(), db.sfsPrograms.orderBy('createdAt').reverse().toArray(), db.sfsCycles.toArray(),
     db.aeroProfile.get('me'), db.aeroPlans.toArray(), db.strPlans.toArray(), db.aeroLogs.toArray(), db.strLogs.toArray(), db.rfiProfile.get('me'), db.rfiSessions.toArray(), db.rfiCycles.toArray(), db.profile.get('me'),
+    db.pgLogs.toArray(),
   ]);
-  return { profile: profile ?? defaultSoloProfile(reactive, me?.position), solo, tests, programs, cycle: cycles.find((c) => c.active) ?? null, calendar: calendar ?? emptyCalendar(), aeroPlans, strPlans, aeroLogs, strLogs, reactive, sessions, reactiveCycle: reactiveCycles.find((c) => c.active) };
+  return { profile: profile ?? defaultSoloProfile(reactive, me?.position), solo, tests, programs, cycle: cycles.find((c) => c.active) ?? null, calendar: calendar ?? emptyCalendar(), aeroPlans, strPlans, aeroLogs, strLogs: [...strLogs, ...loadLogs], reactive, sessions, reactiveCycle: reactiveCycles.find((c) => c.active) };
 };
 const daysOf = (list: { day: string }[] = []) => new Set(list.map((s) => s.day));
 

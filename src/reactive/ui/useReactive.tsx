@@ -36,11 +36,12 @@ export interface ReactiveData {
 const Context = createContext<ReactiveData | null>(null);
 
 const load = async () => {
-  const [profile, sessions, tests, programs, cycles, calendar, aeroPlans, strPlans, aeroLogs, strLogs] = await Promise.all([
+  const [profile, sessions, tests, programs, cycles, calendar, aeroPlans, strPlans, aeroLogs, strLogs, loadLogs] = await Promise.all([
     db.rfiProfile.get('me'), db.rfiSessions.orderBy('at').toArray(), db.rfiTests.orderBy('at').reverse().toArray(), db.rfiPrograms.orderBy('createdAt').reverse().toArray(), db.rfiCycles.toArray(),
     db.aeroProfile.get('me'), db.aeroPlans.toArray(), db.strPlans.toArray(), db.aeroLogs.toArray(), db.strLogs.toArray(),
+    db.pgLogs.toArray(),
   ]);
-  return { profile, sessions, tests, programs, cycle: cycles.find((c) => c.active) ?? null, calendar: calendar ?? emptyCalendar(), aeroPlans, strPlans, aeroLogs, strLogs };
+  return { profile, sessions, tests, programs, cycle: cycles.find((c) => c.active) ?? null, calendar: calendar ?? emptyCalendar(), aeroPlans, strPlans, aeroLogs, strLogs: [...strLogs, ...loadLogs] };
 };
 
 export function ReactiveProvider({ children }: { children: ReactNode }) {

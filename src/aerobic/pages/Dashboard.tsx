@@ -1,6 +1,7 @@
-import { BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Library, Settings2, Timer } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumn, FlaskConical, Library, Settings2, Timer, TrendingUp } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, IconButton, PageHead, Section } from '@/design-system/ui';
+import { useT } from '@/hooks/useData';
 import { doseAfterBreak } from '../core/adapt';
 import { daysBetween } from '../core/days';
 import { plannedDose } from '../core/plan';
@@ -30,6 +31,7 @@ export function useDose() {
 export function Dashboard() {
   const a = useA();
   const d = a.dashboard;
+  const t = useT().training;
   const f = useFormat();
   const data = useAero();
   const { profile, ready, fitness, tests, plan, today } = data;
@@ -81,6 +83,7 @@ export function Dashboard() {
         {ready && <RowLink href="/aerobic/plan" icon={<CalendarDays size={24} />} title={d.program} note={plan && today >= plan.start && today <= planEnd(plan) ? a.weekOf(Math.floor(daysBetween(plan.start, today) / 7) + 1, plan.weeks) : undefined} />}
         <RowLink href="/aerobic/tests" icon={<Timer size={24} />} title={d.tests} note={tests[0] ? `${a.tests[tests[0].testId].name}, ${f.short(tests[0].day)}` : a.test.never} />
         <RowLink href="/aerobic/protocols" icon={<Library size={24} />} title={d.library} />
+        <RowLink href="/progression" icon={<TrendingUp size={24} />} title={t.progression} />
         <RowLink href="/aerobic/progress" icon={<ChartNoAxesColumn size={24} />} title={d.progress} />
         <RowLink href="/aerobic/science" icon={<BookOpen size={24} />} title={d.science} />
       </nav>

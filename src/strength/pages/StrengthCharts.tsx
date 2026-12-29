@@ -34,8 +34,8 @@ export function TrendChart({ points, name, unit, scale }: { points: TrendPoint[]
 }
 
 export interface LoadPoint { week: string; strength: number; other: number }
-export function WeekChart({ points }: { points: LoadPoint[] }) {
-  const p = useS().progress;
+export function WeekChart({ points, names }: { points: LoadPoint[]; names?: { strength: string; other: string } }) {
+  const p = { ...useS().progress, ...names };
   const f = useFormat();
   return (
     <div>

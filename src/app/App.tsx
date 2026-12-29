@@ -37,6 +37,7 @@ const { LazySection: Strength, preload: loadStrength } = lazySection(() => impor
 const { LazySection: Intervals, preload: loadIntervals } = lazySection(() => import('@/intervals/pages'));
 const { LazySection: Reactive, preload: loadReactive } = lazySection(() => import('@/reactive/pages'));
 const { LazySection: Solo, preload: loadSolo } = lazySection(() => import('@/solo/pages'));
+const { LazySection: Progression, preload: loadProgression } = lazySection(() => import('@/progression/pages'));
 
 const TABS = [
   { path: '/', key: 'home', icon: House },
@@ -65,7 +66,7 @@ function Shell() {
   useEffect(() => {
     const id = setTimeout(() => {
       sound.pack.preload();
-      void Promise.all([loadAerobic(), loadStrength(), loadIntervals(), loadReactive(), loadSolo(), speech.pack.load()]).catch(() => {});
+      void Promise.all([loadAerobic(), loadStrength(), loadIntervals(), loadReactive(), loadSolo(), loadProgression(), speech.pack.load()]).catch(() => {});
     }, 1500);
     return () => clearTimeout(id);
   }, []);
@@ -97,6 +98,7 @@ function Shell() {
         <Route path={/^\/intervals(-run)?(\/|$)/}><Intervals /></Route>
         <Route path={/^\/reactive(-run)?(\/|$)/}><Reactive /></Route>
         <Route path={/^\/solo(-run)?(\/|$)/}><Solo /></Route>
+        <Route path={/^\/progression(\/|$)/}><Progression /></Route>
         <Route><NotFound /></Route>
       </Switch>
       {!running && <Nav path={path} mobile={!!tab} />}
@@ -107,7 +109,7 @@ function Shell() {
 
 function Nav({ path, mobile }: { path: string; mobile: boolean }) {
   const t = useT();
-  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive|solo)/.test(path);
+  const inTraining = /^\/(training|programs?|module|exercise|builder|aerobic|strength|intervals|reactive|solo|progression(\/|$))/.test(path);
   const inProfile = /^\/(profile|actions|install)/.test(path);
   const current = path === '/' ? 'home' : inTraining ? 'training' : inProfile ? 'profile' : path === '/progress' ? 'progress' : null;
   return (

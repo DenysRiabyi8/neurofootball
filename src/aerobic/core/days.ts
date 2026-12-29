@@ -11,7 +11,14 @@ export const shiftDay = (day: string, n: number) => {
   d.setDate(d.getDate() + n);
   return format(d);
 };
-export const daysBetween = (from: string, to: string) => Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
+// Plans compare the same few hundred days thousands of times
+const noons = new Map<string, number>();
+const noon = (day: string) => {
+  let at = noons.get(day);
+  if (at === undefined) noons.set(day, (at = parseDay(day).getTime()));
+  return at;
+};
+export const daysBetween = (from: string, to: string) => Math.round((noon(to) - noon(from)) / 86_400_000);
 export const weekdayOf = (day: string) => parseDay(day).getDay() as Weekday;
 /** Monday of the same week. */
 export const mondayOf = (day: string) => shiftDay(day, -((weekdayOf(day) + 6) % 7));

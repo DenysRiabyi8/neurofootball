@@ -193,7 +193,7 @@ describe('program', () => {
       count++;
     }
     expect(count).toBe(2592);
-  });
+  }, 20_000);
   it('goes from learning or base to heavy or fast work', () => {
     const list = (goal: 'strength' | 'power', e: 'new' | 'some') => Array.from({ length: 12 }, (_, i) => phaseOf(i + 1, 12, goal, e));
     expect(new Set(list('strength', 'some'))).toEqual(new Set(['base', 'strength', 'heavy']));

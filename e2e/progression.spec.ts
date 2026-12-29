@@ -1,0 +1,198 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const problems = new WeakMap<Page, string[]>();
+test.beforeEach(async ({ page }) => {
+  const list: string[] = [];
+  problems.set(page, list);
+  page.on('console', (m) => m.type() === 'error' && list.push(m.text()));
+  page.on('pageerror', (e) => list.push(e.message));
+  await page.clock.install({ time: new Date('2026-12-28T10:00:00') });
+});
+test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
+
+const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
+const SHOTS = process.env.SHOTS;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}_${page.viewportSize()!.width}.png`, fullPage: true });
+};
+const healthy = async (page: Page) => {
+  for (const no of await page.getByRole('radio', { name: 'Ні', exact: true }).all()) await no.click();
+};
+async function addSquat(page: Page) {
+  await page.goto('/progression/new/strength');
+  await page.getByLabel('Вага, кг', { exact: true }).fill('80');
+  await healthy(page);
+}
+async function addRun(page: Page, time = '25:00') {
+  await page.goto('/progression/new/aerobic');
+  await page.getByLabel('Дистанція, м', { exact: true }).first().fill('5000');
+  await page.getByLabel(/^Час/).first().fill(time);
+  await healthy(page);
+}
+const create = async (page: Page) => {
+  await btn(page, 'Створити план').click();
+  await expect(page).toHaveURL(/\/progression$/);
+};
+
+test('from a result to the next weight, day by day', async ({ page }) => {
+  await page.goto('/training');
+  const skip = btn(page, 'Пропустити');
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.getByRole('link', { name: /Прогресія навантажень/ }).click();
+  await btn(page, 'Додати силову вправу').click();
+  await btn(page, 'Створити план').click();
+  await expect(page.getByRole('alert')).toHaveText('Заповни результат');
+  await page.getByLabel('Вага, кг', { exact: true }).fill('80');
+  await expect(page.getByText('Перше тренування')).toBeVisible();
+  await btn(page, 'Створити план').click();
+  await expect(page.getByRole('alert')).toContainText('здоров’я');
+  await healthy(page);
+  await shot(page, 'form-strength');
+  await create(page);
+  await expect(page.getByText('77,5 кг').or(page.getByText('75 кг')).first()).toBeVisible();
+  await shot(page, 'dash-one');
+
+  // More in reserve than planned gives a heavier or longer next session
+  await btn(page, 'Записати результат').click();
+  const reserve = page.getByRole('combobox', { name: 'Запас' });
+  for (let i = 0; i < (await reserve.count()); i++) await reserve.nth(i).selectOption('3');
+  await btn(page, 'Зберегти й перерахувати').click();
+  await expect(page.getByRole('alert')).toHaveText('Познач важкість тренування');
+  await page.getByRole('radio', { name: /^7,/ }).click();
+  await shot(page, 'log-strength');
+  await btn(page, 'Зберегти й перерахувати').click();
+  await expect(h1(page)).toHaveText('План перераховано');
+  await expect(page.getByText('Лишився більший запас, ніж планувалося.')).toBeVisible();
+  await shot(page, 'saved');
+  await btn(page, 'До прогресії').click();
+  await expect(page.getByText(/легко з|легко вже можна/)).toBeVisible();
+  // The record survives a reload and stands in the history of the exercise
+  await page.reload();
+  await page.getByRole('link', { name: /розрахунковий максимум/ }).click();
+  await expect(page.getByText('Лишився більший запас, ніж планувалося.')).toBeVisible();
+  await page.clock.runFor(500);
+  await expect(page.getByRole('img', { name: /Прогноз/ })).toBeVisible();
+  await shot(page, 'track-strength');
+  await page.getByRole('button', { name: /Видалити запис/ }).click();
+  await btn(page, 'Видалити запис').click();
+  await expect(page.getByText('Тут з’являться записи')).toBeVisible();
+});
+
+test('running and strength share one calendar', async ({ page }) => {
+  await addSquat(page);
+  await create(page);
+  await addRun(page);
+  await shot(page, 'form-run');
+  await create(page);
+  await expect(btn(page, 'Додати біг або інше кардіо')).toHaveCount(0);
+  await shot(page, 'dash-both');
+  await btn(page, 'Деталі').first().click();
+  await expect(page.getByText('Після цього тренування')).toBeVisible();
+  await shot(page, 'session-run');
+  await btn(page, 'Перенести').click();
+  // The strength day is not offered
+  await expect(page.getByRole('dialog').getByRole('button', { name: /30 грудня/i })).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: /, 1 січня/i }).click();
+  await expect(page).toHaveURL(/plan\?day=2027-01-01/);
+  await shot(page, 'plan');
+  await page.getByRole('link', { name: /Біг: темпові/ }).click();
+  await expect(page.getByText('День змінено вручну.')).toBeVisible();
+});
+
+test('a manual weight counts for one session', async ({ page }) => {
+  await addSquat(page);
+  await create(page);
+  await btn(page, 'Деталі').first().click();
+  await shot(page, 'session-strength');
+  await btn(page, 'Змінити числа').click();
+  await page.getByRole('dialog').getByLabel('Вага, кг', { exact: true }).fill('70');
+  await btn(page, 'Застосувати').click();
+  await expect(page.getByText('Числа змінено вручну.')).toBeVisible();
+  await expect(page.getByText('70 кг', { exact: true })).toBeVisible();
+  await btn(page, 'Змінити числа').click();
+  await btn(page, 'Повернути розрахунок').click();
+  await expect(page.getByText('Числа змінено вручну.')).toHaveCount(0);
+});
+
+test('a dangerous symptom pauses the plans', async ({ page }) => {
+  await addRun(page);
+  await create(page);
+  await btn(page, 'Записати результат').click();
+  await page.getByRole('radio', { name: /^8,/ }).click();
+  await page.getByLabel('Біль або тиск у грудях').check();
+  await btn(page, 'Зберегти й перерахувати').click();
+  await expect(page.getByRole('heading', { name: 'Плани на паузі' })).toBeVisible();
+  await page.goto('/progression');
+  await expect(page.getByRole('heading', { name: 'Плани на паузі' })).toBeVisible();
+  await expect(btn(page, 'Записати результат')).toHaveCount(0);
+});
+
+test('impossible and contradicting results are refused', async ({ page }) => {
+  await addRun(page, '5:00');
+  await btn(page, 'Створити план').click();
+  await expect(page.getByRole('alert')).toContainText('Така швидкість неможлива');
+  await page.getByLabel(/^Час/).first().fill('25:00');
+  await page.getByLabel('Найдовше тренування за місяць, хв').fill('300');
+  await btn(page, 'Створити план').click();
+  await expect(page.getByRole('alert')).toContainText('суперечать');
+  await page.goto('/progression/new/strength');
+  await page.getByLabel('Вага, кг', { exact: true }).fill('900');
+  await btn(page, 'Створити план').click();
+  await expect(page.getByRole('alert')).toContainText('поза можливими');
+});
+
+test('a missed day is noticed and the plan goes on without extra work', async ({ page }) => {
+  await addSquat(page);
+  await create(page);
+  await expect(btn(page, 'Записати результат')).toBeVisible();
+  await page.clock.setFixedTime(new Date('2027-01-03T10:00:00'));
+  await page.goto('/progression');
+  await page.getByRole('link', { name: /розрахунковий максимум/ }).click();
+  await expect(page.getByText('Пропущено').first()).toBeVisible();
+});
+
+test('marks, settings, science and English', async ({ page }) => {
+  await addRun(page);
+  await create(page);
+  await page.getByRole('link', { name: 'Самопочуття й навантаження' }).click();
+  await page.getByRole('radio', { name: '1, погано' }).click();
+  await btn(page, 'Зберегти').click();
+  await expect(btn(page, 'Збережено')).toBeVisible();
+  await shot(page, 'recovery');
+  await page.goto('/progression/settings');
+  await page.getByRole('radio', { name: '52' }).click();
+  await shot(page, 'settings');
+  await btn(page, 'Зберегти').click();
+  await expect(page.getByText('Тиждень 1 з 52')).toBeVisible();
+  await page.goto('/progression/science');
+  await page.getByText('Розрахунковий максимум', { exact: true }).click();
+  await expect(page.getByRole('link', { name: /LeSuer/ })).toBeVisible();
+  await shot(page, 'science');
+  await page.goto('/profile');
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  for (const path of ['', '/plan', '/recovery', '/settings', '/science', '/new/strength', '/new/aerobic']) {
+    await page.goto(`/progression${path}`);
+    await expect(h1(page)).toBeVisible();
+    expect(await page.locator('main').innerText(), path).not.toMatch(/[а-яіїєґ]/i);
+  }
+});
+
+for (const width of [320, 375, 768, 1024, 1440]) {
+  test(`nothing overflows at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await addSquat(page);
+    await create(page);
+    await addRun(page);
+    await create(page);
+    const keys = await page.getByRole('link').evaluateAll((xs) => xs.map((x) => x.getAttribute('href')!).filter((h) => h.includes('/track/')));
+    for (const path of ['/progression', '/progression/plan', '/progression/recovery', '/progression/settings', '/progression/science', '/progression/new/strength', '/progression/session/strength-0', '/progression/session/aerobic-0', '/progression/log/strength-0', '/progression/log/aerobic-0', ...keys]) {
+      await page.goto(path);
+      await expect(h1(page)).toBeVisible();
+      await page.clock.runFor(300);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+      if (width === 320 || width === 1440) await shot(page, `w${path.replace(/\W+/g, '-').slice(0, 40)}`);
+    }
+  });
+}
